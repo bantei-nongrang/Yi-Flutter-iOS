@@ -1,0 +1,344 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:yi_app/Models/product_detail_arguments.dart';
+import 'package:yi_app/Models/wishlist_item_model.dart';
+import 'package:yi_app/Services/auth_token_storage.dart';
+import 'package:yi_app/Services/wishlist_api_service.dart';
+import 'package:yi_app/app_colors.dart';
+import 'package:yi_app/UI/Widgets/Organisms/home_screen_floating_action_button_widget.dart';
+
+class WishlistScreen extends StatefulWidget {
+  const WishlistScreen({super.key});
+
+  @override
+  State<WishlistScreen> createState() => _WishlistScreenState();
+}
+
+class _WishlistScreenState extends State<WishlistScreen> {
+  final AuthTokenStorage _authTokenStorage = AuthTokenStorage();
+  final WishlistApiService _wishlistApiService = WishlistApiService();
+  late Future<List<WishlistItemModel>> _wishlistFuture;
+  int _selectedIndex = 2;
+
+  @override
+  void initState() {
+    super.initState();
+    _wishlistFuture = _fetchWishlist();
+  }
+
+  Future<List<WishlistItemModel>> _fetchWishlist() async {
+    final sanctumToken = await _authTokenStorage.readSanctumToken();
+    if (sanctumToken == null || sanctumToken.isEmpty) {
+      throw StateError('Please login to view wishlist');
+    }
+
+    return _wishlistApiService.fetchWishlist(sanctumToken: sanctumToken);
+  }
+
+  void _retry() {
+    setState(() {
+      _wishlistFuture = _fetchWishlist();
+    });
+  }
+
+  void _showCategorySheet() {
+    showModalBottomSheet(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      enableDrag: true,
+      showDragHandle: true,
+      isScrollControlled: true,
+      elevation: 10,
+      builder: (BuildContext context) {
+        return const FloatingActionButtonWidget();
+      },
+    );
+  }
+
+  void _onNavTap(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+
+    switch (index) {
+      case 0:
+        Navigator.of(context).pushNamed('/home');
+        break;
+      case 1:
+        _showCategorySheet();
+        break;
+      case 2:
+        break;
+      case 3:
+        Navigator.of(context).pushNamed('/cart');
+        break;
+    }
+  }
+
+  Future<void> _removeWishlistItem(int wishlistId) async {
+    try {
+      final sanctumToken = await _authTokenStorage.readSanctumToken();
+      if (sanctumToken == null || sanctumToken.isEmpty) {
+        throw StateError('Please login to update wishlist');
+      }
+
+      await _wishlistApiService.removeFromWishlist(
+        sanctumToken: sanctumToken,
+        wishlistId: wishlistId,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Removed from wishlist')),
+      );
+      _retry();
+    } on DioException catch (exception) {
+      if (!mounted) return;
+      final message = exception.response?.data is Map
+          ? exception.response?.data['message']?.toString()
+          : null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message ?? 'Failed to remove wishlist')),
+      );
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(exception.toString())),
+      );
+    }
+  }
+
+  void _openWishlistItem(WishlistItemModel item) {
+    if (item.productId <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Product details are unavailable')),
+      );
+      return;
+    }
+
+    Navigator.of(context).pushNamed(
+      '/product/detail',
+      arguments: ProductDetailArguments(
+        productId: item.productId,
+        productName: item.productName,
+        price: item.sellingPrice,
+        imageUrl: item.imageUrl,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.greyWhiteColor,
+      appBar: AppBar(
+        title: const Text('Wishlist'),
+      ),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _selectedIndex,
+        onTap: _onNavTap,
+        type: BottomNavigationBarType.fixed,
+        selectedItemColor: Colors.black,
+        unselectedItemColor: Colors.black54,
+        showUnselectedLabels: true,
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.home_outlined),
+            activeIcon: Icon(Icons.home),
+            label: 'Home',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.category_outlined),
+            activeIcon: Icon(Icons.category),
+            label: 'Category',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.favorite_border),
+            activeIcon: Icon(Icons.favorite),
+            label: 'Wishlist',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.shopping_cart_outlined),
+            activeIcon: Icon(Icons.shopping_cart),
+            label: 'Cart',
+          ),
+        ],
+      ),
+      body: FutureBuilder<List<WishlistItemModel>>(
+        future: _wishlistFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError) {
+            final message = snapshot.error is DioException
+                ? 'Failed to load wishlist'
+                : snapshot.error.toString();
+
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: _retry,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final items = snapshot.data ?? [];
+          if (items.isEmpty) {
+            return const Center(child: Text('No wishlist items found'));
+          }
+
+          return ListView.separated(
+            padding: const EdgeInsets.all(12),
+            physics: const BouncingScrollPhysics(),
+            itemCount: items.length,
+            separatorBuilder: (context, index) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              return _WishlistItemCard(
+                item: items[index],
+                onRemove: () => _removeWishlistItem(items[index].wishlistId),
+                onTap: () => _openWishlistItem(items[index]),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _WishlistItemCard extends StatelessWidget {
+  const _WishlistItemCard({
+    required this.item,
+    required this.onRemove,
+    required this.onTap,
+  });
+
+  final WishlistItemModel item;
+  final VoidCallback onRemove;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: _WishlistItemImage(imageUrl: item.imageUrl),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.productName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    if (item.brandName.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        item.brandName,
+                        style: Theme.of(context).textTheme.displaySmall,
+                      ),
+                    ],
+                    if (item.sellingPrice.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Rs ${item.sellingPrice}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                    if (item.productDescription.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        item.productDescription,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.black87),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: onRemove,
+                icon: const Icon(
+                  Icons.favorite,
+                  color: AppColors.redAccentColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WishlistItemImage extends StatelessWidget {
+  const _WishlistItemImage({required this.imageUrl});
+
+  final String? imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = imageUrl;
+    if (url == null || url.isEmpty) {
+      return const SizedBox(
+        height: 84,
+        width: 84,
+        child: Icon(
+          Icons.image_not_supported_outlined,
+          color: Colors.grey,
+        ),
+      );
+    }
+
+    return Image.network(
+      url,
+      height: 84,
+      width: 84,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) {
+        return const SizedBox(
+          height: 84,
+          width: 84,
+          child: Icon(
+            Icons.image_not_supported_outlined,
+            color: Colors.grey,
+          ),
+        );
+      },
+    );
+  }
+}
