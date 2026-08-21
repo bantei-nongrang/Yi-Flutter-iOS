@@ -66,6 +66,23 @@ class ProductApiService {
     return ProductDetailModel.fromJson(const {});
   }
 
+  Future<Response<dynamic>> submitProductReview({
+    required String sanctumToken,
+    required int productId,
+    required int rating,
+    String? review,
+  }) {
+    return _dio.post(
+      '${AuthApiService.apiBaseUrl}/product-reviews',
+      data: {
+        'product_id': productId,
+        'rating': rating,
+        if (review != null && review.trim().isNotEmpty) 'review': review.trim(),
+      },
+      options: _authJsonOptions(sanctumToken),
+    );
+  }
+
   Options _jsonOptions() {
     return Options(
       headers: {
@@ -74,9 +91,20 @@ class ProductApiService {
     );
   }
 
+  Options _authJsonOptions(String sanctumToken) {
+    return Options(
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $sanctumToken',
+      },
+    );
+  }
+
   List<ProductListItemModel> _readProducts(dynamic responseData) {
-    final productsData =
-        responseData is Map ? responseData['data'] : responseData;
+    final productsData = responseData is Map
+        ? responseData['data'] ?? responseData['products'] ?? responseData['items']
+        : responseData;
 
     if (productsData is! List) {
       return [];
@@ -88,6 +116,26 @@ class ProductApiService {
               Map<dynamic, dynamic>.from(json),
             ))
         .where((product) => product.productName.isNotEmpty)
-        .toList();
+        .toList()
+        .let(_dedupeProducts);
   }
+}
+
+extension _ListLetExtension<T> on List<T> {
+  R let<R>(R Function(List<T> value) transform) => transform(this);
+}
+
+List<ProductListItemModel> _dedupeProducts(List<ProductListItemModel> products) {
+  final seen = <String>{};
+  final unique = <ProductListItemModel>[];
+
+  for (final product in products) {
+    final key =
+        '${product.productName.trim().toLowerCase()}|${product.brandName.trim().toLowerCase()}';
+    if (seen.add(key)) {
+      unique.add(product);
+    }
+  }
+
+  return unique;
 }

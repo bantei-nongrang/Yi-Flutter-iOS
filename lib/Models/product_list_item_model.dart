@@ -1,9 +1,9 @@
 class ProductListItemModel {
   const ProductListItemModel({
     required this.id,
-    required this.productId,
     required this.productName,
     required this.brandName,
+    required this.mrp,
     required this.sellingPrice,
     required this.discountPercentage,
     required this.size,
@@ -13,9 +13,9 @@ class ProductListItemModel {
   });
 
   final int id;
-  final int productId;
   final String productName;
   final String brandName;
+  final String mrp;
   final String sellingPrice;
   final String discountPercentage;
   final String size;
@@ -24,13 +24,17 @@ class ProductListItemModel {
   final DateTime? createdAt;
 
   factory ProductListItemModel.fromJson(Map<dynamic, dynamic> json) {
+    final productName = _readProductName(json);
     return ProductListItemModel(
-      id: int.tryParse(json['id']?.toString() ?? '') ?? 0,
-      productId: _readProductId(json),
-      productName: json['product_name']?.toString() ?? '',
+      id: _readProductId(json),
+      productName: productName,
       brandName: json['brand_name']?.toString() ?? '',
-      sellingPrice: json['selling_price']?.toString() ?? '',
-      discountPercentage: json['discount_percentage']?.toString() ?? '',
+      mrp: _readPrice(json, ['mrp', 'regular_price', 'price_mrp']),
+      sellingPrice: _readPrice(json, ['selling_price', 'sellingPrice', 'price']),
+      discountPercentage: _readPrice(
+        json,
+        ['discount_percentage', 'discountPercentage'],
+      ),
       size: json['size']?.toString() ?? '',
       stock: _readStock(json),
       imageUrl: _readImageUrl(json),
@@ -38,7 +42,32 @@ class ProductListItemModel {
     );
   }
 
-  int get detailProductId => productId > 0 ? productId : id;
+  int get detailProductId => id;
+}
+
+int _readProductId(Map<dynamic, dynamic> json) {
+  for (final key in const [
+    'product_detail_id',
+    'productDetailId',
+    'detail_product_id',
+    'detail_id',
+    'detailId',
+    'product_id',
+    'productId',
+    'id',
+  ]) {
+    final value = json[key];
+    final parsed = int.tryParse(value?.toString() ?? '');
+    if (parsed != null && parsed > 0) return parsed;
+  }
+
+  final nestedProduct = json['product'];
+  if (nestedProduct is Map) {
+    final nestedId = _readProductId(Map<dynamic, dynamic>.from(nestedProduct));
+    if (nestedId > 0) return nestedId;
+  }
+
+  return 0;
 }
 
 int? _readStock(Map<dynamic, dynamic> json) {
@@ -59,27 +88,43 @@ int? _readStock(Map<dynamic, dynamic> json) {
   return null;
 }
 
-int _readProductId(Map<dynamic, dynamic> json) {
-  for (final key in [
-    'product_id',
-    'productId',
-    'id',
-  ]) {
+String _readPrice(Map<dynamic, dynamic> json, List<String> keys) {
+  for (final key in keys) {
     final value = json[key];
     if (value == null) continue;
 
-    final parsed = int.tryParse(value.toString());
-    if (parsed != null && parsed > 0) {
-      return parsed;
-    }
+    final text = value.toString().trim();
+    if (text.isNotEmpty) return _normalizeNumberText(text);
   }
 
-  final nestedProduct = json['product'];
-  if (nestedProduct is Map) {
-    return _readProductId(Map<dynamic, dynamic>.from(nestedProduct));
+  return '';
+}
+
+String _readProductName(Map<dynamic, dynamic> json) {
+  final baseName = json['product_name']?.toString().trim() ?? '';
+  final variantName = [
+    json['variant_name']?.toString(),
+    json['other_variant_name']?.toString(),
+    json['fashion_size']?.toString(),
+    json['size']?.toString(),
+  ].where((value) {
+    final text = value?.trim() ?? '';
+    return text.isNotEmpty;
+  }).map((value) => value!.trim()).join(' ');
+
+  if (baseName.isNotEmpty) return baseName;
+  return variantName;
+}
+
+String _normalizeNumberText(String text) {
+  final parsed = double.tryParse(text.replaceAll(',', ''));
+  if (parsed == null) return text;
+
+  if (parsed == parsed.roundToDouble()) {
+    return parsed.toStringAsFixed(0);
   }
 
-  return 0;
+  return parsed.toStringAsFixed(2);
 }
 
 String? _readImageUrl(Map<dynamic, dynamic> json) {

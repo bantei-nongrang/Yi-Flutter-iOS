@@ -90,8 +90,12 @@ class _ProductsGridState extends State<ProductsGrid> {
         }
 
         final screenWidth = MediaQuery.sizeOf(context).width;
-        final cardWidth = (screenWidth - 8 - 8) / 2;
-        const textSectionHeight = 92.0;
+        const horizontalPadding = 8.0;
+        const gridSpacing = 8.0;
+        final cardWidth =
+            (screenWidth - horizontalPadding - horizontalPadding - gridSpacing) /
+                2;
+        const textSectionHeight = 96.0;
         final imageHeight = productImageHeightForWidth(cardWidth);
         final childAspectRatio = cardWidth / (imageHeight + textSectionHeight);
 
@@ -102,8 +106,8 @@ class _ProductsGridState extends State<ProductsGrid> {
             SliverGrid(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
-                mainAxisSpacing: 8.0,
-                crossAxisSpacing: 8.0,
+                mainAxisSpacing: gridSpacing,
+                crossAxisSpacing: gridSpacing,
                 childAspectRatio: childAspectRatio,
               ),
               delegate: SliverChildBuilderDelegate(
@@ -115,6 +119,7 @@ class _ProductsGridState extends State<ProductsGrid> {
                   return ProductCard(
                     product: products[index],
                     showSize: _isClothesCategory(widget.categoryName),
+                    compact: true,
                   );
                 },
                 childCount: products.length + 1,

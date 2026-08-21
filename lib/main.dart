@@ -8,6 +8,7 @@ import 'package:yi_app/Providers/cart_provider.dart';
 import 'package:yi_app/Services/auth_api_service.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/notification_service.dart';
+import 'package:yi_app/navigation_observer.dart';
 import 'package:yi_app/app_theme.dart';
 import 'package:yi_app/firebase_options.dart';
 import 'package:yi_app/route_generator.dart';
@@ -110,6 +111,7 @@ class _MainAppState extends State<MainApp> {
         title: 'YÏ',
         debugShowCheckedModeBanner: false,
         navigatorKey: NotificationService.instance.navigatorKey,
+        navigatorObservers: [routeObserver],
         onGenerateRoute: AppRouter.generateRoute,
         initialRoute: widget.initialRoute,
         theme: AppTheme.appTHeme,

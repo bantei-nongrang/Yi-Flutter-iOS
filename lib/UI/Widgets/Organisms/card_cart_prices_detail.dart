@@ -46,7 +46,7 @@ class CartPriceDetailWidget extends StatelessWidget {
                 const SizedBox(height: 10),
                 _BillRow(
                   title: 'Distance',
-                  value: '${cartSummary.distanceKm.toStringAsFixed(0)} KM',
+                  value: _formatDistance(cartSummary),
                 ),
                 const SizedBox(height: 10),
                 _BillRow(
@@ -86,7 +86,23 @@ class CartPriceDetailWidget extends StatelessWidget {
 }
 
 String _formatCurrency(double amount) {
-  return 'Rs ${amount.toStringAsFixed(2)}';
+  final normalized = amount == amount.roundToDouble()
+      ? amount.toStringAsFixed(0)
+      : amount.toStringAsFixed(2);
+  return '₹$normalized';
+}
+
+String _formatDistance(CartPriceSummaryModel summary) {
+  final label = summary.distanceLabel.trim();
+  if (label.isNotEmpty) return label;
+
+  final distance = summary.distanceKm;
+  if (distance <= 0) return '0 KM';
+  if (distance < 1) {
+    return '${(distance * 1000).round()} M';
+  }
+
+  return '${distance.toStringAsFixed(1)} KM';
 }
 
 class _BillRow extends StatelessWidget {

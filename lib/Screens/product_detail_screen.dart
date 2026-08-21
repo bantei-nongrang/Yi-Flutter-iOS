@@ -73,11 +73,22 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return _productDetail?.variants ?? const [];
   }
 
+  List<ProductDetailVariantModel> get _fashionVariants {
+    return _availableVariants
+        .where((variant) => variant.type == ProductDetailVariantType.fashion)
+        .toList(growable: false);
+  }
+
   @override
   void initState() {
     super.initState();
     _productDetailFuture = _fetchProductDetail();
     _syncWishlistState();
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
   }
 
   Future<ProductDetailModel> _fetchProductDetail() async {
@@ -279,10 +290,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final productName = _currentProductName;
     if (productName.isEmpty) return;
 
-    final availableVariants = _availableVariants;
+    final fashionVariants = _fashionVariants;
     final selectedVariant =
-        availableVariants.length == 1 ? _displayVariant : _selectedVariant;
-    if (availableVariants.length > 1 && selectedVariant == null) {
+        fashionVariants.length > 1 ? _selectedVariant : _displayVariant;
+    if (fashionVariants.length > 1 && selectedVariant == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select an option')),
       );
@@ -298,7 +309,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
 
     final availableSizes = _availableSizes;
-    if (availableVariants.isEmpty &&
+    if (_availableVariants.isEmpty &&
         arguments.showSize &&
         availableSizes.isNotEmpty &&
         _selectedFallbackSize == null) {
@@ -308,24 +319,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return;
     }
 
+    final cartProvider = context.read<CartProvider>();
+    final messenger = ScaffoldMessenger.of(context);
     final serverAdded = await _addSelectedItemToServerCart(selectedVariant);
     if (!serverAdded || !mounted) return;
 
-    final added = context.read<CartProvider>().addItem(
-          productId: arguments.productId,
-          productName: productName,
-          price: _currentPrice,
-          variantId: selectedVariant?.id,
-          variantType: selectedVariant?.type.name,
-          imageUrl: _productDetail?.primaryImageUrl ?? arguments.imageUrl,
-          stock: stock,
-          size: selectedVariant?.cartSizeLabel.isNotEmpty == true
-              ? selectedVariant?.cartSizeLabel
-              : _selectedFallbackSize,
-        );
+    final sanctumToken = await _authTokenStorage.readSanctumToken();
+    if (sanctumToken != null && sanctumToken.isNotEmpty) {
+      await cartProvider.syncFromServer(
+        sanctumToken: sanctumToken,
+      );
+    }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(added ? 'Product Added To Cart' : 'Out of stock')),
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Product Added To Cart')),
     );
   }
 
@@ -384,15 +391,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final selectedVariant =
-        _availableVariants.length == 1 ? _displayVariant : _selectedVariant;
-    final hasVariantSelectionRequired = _availableVariants.length > 1;
-    final hasFallbackSizeSelectionRequired =
-        _availableVariants.isEmpty &&
-            arguments.showSize &&
-            _availableSizes.isNotEmpty;
-    final isSelectionMissing = (hasVariantSelectionRequired &&
-            selectedVariant == null) ||
-        (hasFallbackSizeSelectionRequired && _selectedFallbackSize == null);
+        _fashionVariants.length > 1 ? _selectedVariant : _displayVariant;
+    final hasVariantSelectionRequired = _fashionVariants.length > 1;
+    final hasFallbackSizeSelectionRequired = _availableVariants.isEmpty &&
+        arguments.showSize &&
+        _availableSizes.isNotEmpty;
+    final isSelectionMissing =
+        (hasVariantSelectionRequired && selectedVariant == null) ||
+            (hasFallbackSizeSelectionRequired && _selectedFallbackSize == null);
     final isOutOfStock = _currentStock != null && _currentStock! <= 0;
     final disableAddToCart = isOutOfStock || isSelectionMissing;
     final addToCartLabel = isOutOfStock
@@ -482,13 +488,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             fallbackPrice: arguments.price,
             fallbackImageUrl: arguments.imageUrl,
             fallbackStock: arguments.stock,
-            variants: detail?.variants ?? const [],
             selectedVariantKey: _selectedVariantKey,
             onVariantSelected: (variant) {
               setState(() {
                 _selectedVariantKey = variant.key;
               });
             },
+            fashionVariants: detail?.fashionVariants ?? const [],
             showSize: arguments.showSize && (detail?.variants.isEmpty ?? true),
             availableSizes: _availableSizes,
             selectedSize: _selectedFallbackSize,
@@ -515,9 +521,9 @@ class _ProductDetailBody extends StatelessWidget {
     required this.fallbackPrice,
     required this.fallbackImageUrl,
     required this.fallbackStock,
-    required this.variants,
     required this.selectedVariantKey,
     required this.onVariantSelected,
+    required this.fashionVariants,
     required this.showSize,
     required this.availableSizes,
     required this.selectedSize,
@@ -533,9 +539,9 @@ class _ProductDetailBody extends StatelessWidget {
   final String? fallbackPrice;
   final String? fallbackImageUrl;
   final int? fallbackStock;
-  final List<ProductDetailVariantModel> variants;
   final String? selectedVariantKey;
   final ValueChanged<ProductDetailVariantModel> onVariantSelected;
+  final List<ProductDetailVariantModel> fashionVariants;
   final bool showSize;
   final List<String> availableSizes;
   final String? selectedSize;
@@ -550,15 +556,26 @@ class _ProductDetailBody extends StatelessWidget {
     final explicitSelectedVariant = detail?.variantByKey(selectedVariantKey);
     final displayVariant = explicitSelectedVariant ?? detail?.primaryVariant;
     final productName = detail?.productName ?? fallbackName ?? '';
+    final isFashionVariant =
+        displayVariant?.type == ProductDetailVariantType.fashion;
     final price = displayVariant?.sellingPrice ??
         detail?.sellingPrice ??
         fallbackPrice ??
         '';
+    final variantLabel = isFashionVariant
+        ? ''
+        : displayVariant?.variantName.trim() ?? '';
+    final mrp = displayVariant?.mrp ?? '';
+    final discountPercentage =
+        displayVariant?.discountPercentage ?? detail?.discountPercentage ?? '';
     final images = detail?.images ?? const <ProductDetailImageModel>[];
     final description = detail?.productDescription ?? '';
     final manufactureDate = detail?.manufactureDate ?? '';
     final expiryDate = detail?.expiryDate ?? '';
-    final stock = variants.length > 1 && explicitSelectedVariant == null
+    final averageRating = detail?.averageRating ?? 0;
+    final ratingCount = detail?.ratingCount ?? 0;
+    final reviews = detail?.reviews ?? const <ProductReviewModel>[];
+    final stock = fashionVariants.length > 1 && explicitSelectedVariant == null
         ? null
         : displayVariant?.stock ?? detail?.stock ?? fallbackStock;
 
@@ -625,21 +642,97 @@ class _ProductDetailBody extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 20),
-              Text(
-                productName.isEmpty ? 'Product' : productName,
+              Text.rich(
+                TextSpan(
+                  text: productName.isEmpty ? 'Product' : productName,
+                  children: [
+                    if (variantLabel.isNotEmpty)
+                      TextSpan(
+                        text: ' $variantLabel',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: Colors.black87,
+                        ),
+                      ),
+                  ],
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 12),
-              Text(
-                price.isEmpty ? 'Price unavailable' : 'Rs $price',
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      price.isEmpty ? 'Price unavailable' : '₹$price',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  if (mrp.isNotEmpty && mrp != price) ...[
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'MRP ₹$mrp',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey,
+                          decoration: TextDecoration.lineThrough,
+                          decorationThickness: 1.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (discountPercentage.isNotEmpty &&
+                      discountPercentage != '0') ...[
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        '$discountPercentage% off',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Colors.green,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
+              if (ratingCount > 0) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.star,
+                      size: 18,
+                      color: Colors.amber,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      averageRating.toStringAsFixed(1),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '($ratingCount reviews)',
+                      style: Theme.of(context).textTheme.displaySmall,
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               if (stock != null) ...[
                 Text(
@@ -652,9 +745,9 @@ class _ProductDetailBody extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
               ],
-              if (variants.isNotEmpty)
+              if (fashionVariants.isNotEmpty)
                 _VariantSelector(
-                  variants: variants,
+                  variants: fashionVariants,
                   selectedVariantKey: selectedVariantKey,
                   onVariantSelected: onVariantSelected,
                 )
@@ -708,6 +801,29 @@ class _ProductDetailBody extends StatelessWidget {
                   color: Colors.black87,
                 ),
               ),
+              const SizedBox(height: 20),
+              if (reviews.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                const Text(
+                  'Reviews',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: reviews.length,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final review = reviews[index];
+                    return _ReviewCard(review: review);
+                  },
+                ),
+              ],
             ],
           ),
         ),
@@ -949,6 +1065,69 @@ class _ProductDetailImage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _ReviewCard extends StatelessWidget {
+  const _ReviewCard({required this.review});
+
+  final ProductReviewModel review;
+
+  @override
+  Widget build(BuildContext context) {
+    final customerName =
+        review.customerName.isEmpty ? 'Customer' : review.customerName;
+    final reviewText =
+        review.review.isEmpty ? 'No review text provided.' : review.review;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xffF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.black12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  customerName,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.star, size: 14, color: Colors.amber),
+                  const SizedBox(width: 2),
+                  Text(
+                    review.rating.toStringAsFixed(1),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (review.createdAt.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              review.createdAt,
+              style: Theme.of(context).textTheme.displaySmall,
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            reviewText,
+            style: const TextStyle(height: 1.35),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -9,6 +9,10 @@ class FrontPageProductApiService {
     'LARAVEL_FRONT_PAGE_PRODUCTS_URL',
     defaultValue: '${AuthApiService.apiBaseUrl}/productimage/front-page',
   );
+  static const String groceryProductsUrl = String.fromEnvironment(
+    'LARAVEL_GROCERY_PRODUCTS_URL',
+    defaultValue: '${AuthApiService.apiBaseUrl}/productimage/grocery',
+  );
   static const String topPickProductsUrl = String.fromEnvironment(
     'LARAVEL_TOP_PICK_PRODUCTS_URL',
     defaultValue: '${AuthApiService.apiBaseUrl}/productimage/top-pick',
@@ -26,6 +30,10 @@ class FrontPageProductApiService {
 
   Future<List<FrontPageProductModel>> fetchFrontPageProducts() async {
     return _fetchFeaturedProducts(frontPageProductsUrl);
+  }
+
+  Future<List<FrontPageProductModel>> fetchGroceryProducts() async {
+    return _fetchFeaturedProducts(groceryProductsUrl);
   }
 
   Future<List<FrontPageProductModel>> fetchTopPickProducts() async {
@@ -60,8 +68,10 @@ class FrontPageProductApiService {
     }
 
     return productsData
-        .whereType<Map<String, dynamic>>()
-        .map((json) => FrontPageProductModel.fromJson(json))
+        .whereType<Map>()
+        .map((json) => FrontPageProductModel.fromJson(
+              Map<dynamic, dynamic>.from(json),
+            ))
         .where((product) => product.productName.isNotEmpty)
         .toList();
   }

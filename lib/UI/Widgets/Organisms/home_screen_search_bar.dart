@@ -27,24 +27,39 @@ class HomeScreenSearchBar extends StatelessWidget {
         color: Colors.white,
         elevation: 1,
         borderRadius: BorderRadius.circular(12),
-        child: TextField(
-          readOnly: true,
+        child: InkWell(
           onTap: () => Navigator.of(context).pushNamed('/search'),
-          decoration: InputDecoration(
-            hintText: 'Search products, brands, categories',
-            filled: true,
-            fillColor: AppColors.greyWhiteColor,
-            prefixIcon: Icon(
-              Icons.search,
-              color: Theme.of(context).iconTheme.color,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            height: kToolbarHeight - 10,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: AppColors.greyWhiteColor,
+              borderRadius: BorderRadius.circular(12),
             ),
-            suffixIcon: Icon(
-              Icons.tune,
-              color: Theme.of(context).iconTheme.color,
+            child: Row(
+              children: [
+                Icon(
+                  Icons.search,
+                  color: Theme.of(context).iconTheme.color,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Search products, brands, categories',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.tune,
+                  color: Theme.of(context).iconTheme.color,
+                ),
+              ],
             ),
-            border: InputBorder.none,
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(vertical: 14),
           ),
         ),
       ),

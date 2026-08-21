@@ -4,10 +4,9 @@ import 'package:yi_app/Models/cart_summary_model.dart';
 import 'package:yi_app/Models/order_detail_model.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/order_api_service.dart';
+import 'package:yi_app/Services/product_api_service.dart';
 import 'package:yi_app/app_colors.dart';
-import '../UI/Widgets/Atoms/card_order_details.dart';
 import '../UI/Widgets/Organisms/card_cart_prices_detail.dart';
-import '../UI/Widgets/Organisms/order_summary_screen_product_details_card.dart';
 
 class OrderSummaryScreen extends StatefulWidget {
   const OrderSummaryScreen({
@@ -25,35 +24,95 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
   final AuthTokenStorage _authTokenStorage = AuthTokenStorage();
   final OrderApiService _orderApiService = OrderApiService();
   late final int? _orderDetailId;
+  late final String? _orderNo;
   late Future<OrderDetailModel?> _orderDetailFuture;
 
   @override
   void initState() {
     super.initState();
     _orderDetailId = _extractOrderDetailId(widget.arguments);
-    _orderDetailFuture = _orderDetailId == null
-        ? Future<OrderDetailModel?>.value(null)
-        : _fetchOrderDetail();
+    _orderNo = _extractOrderNo(widget.arguments);
+    _orderDetailFuture = _resolveOrderDetail();
   }
 
   int? _extractOrderDetailId(Object? arguments) {
     if (arguments is int) return arguments;
     if (arguments is String) return int.tryParse(arguments);
     if (arguments is Map) {
-      final raw = arguments['order_detail_id'] ??
-          arguments['orderDetailId'] ??
-          arguments['order_id'] ??
-          arguments['orderId'] ??
-          arguments['id'];
+      final raw = _readOrderIdValue(arguments);
       return int.tryParse(raw?.toString() ?? '');
     }
     return null;
   }
 
-  Future<OrderDetailModel?> _fetchOrderDetail() async {
-    final orderDetailId = _orderDetailId;
-    if (orderDetailId == null) return null;
+  Object? _readOrderIdValue(Map arguments) {
+    final direct = arguments['order_detail_id'] ??
+        arguments['orderDetailId'] ??
+        arguments['order_id'] ??
+        arguments['orderId'] ??
+        arguments['id'];
+    if (direct != null) return direct;
 
+    for (final nestedKey in const ['data', 'order', 'payload', 'route_args']) {
+      final nested = arguments[nestedKey];
+      if (nested is Map) {
+        final nestedValue = _readOrderIdValue(nested);
+        if (nestedValue != null) return nestedValue;
+      }
+    }
+
+    return arguments['order_no'] ?? arguments['orderNo'];
+  }
+
+  String? _extractOrderNo(Object? arguments) {
+    if (arguments is Map) {
+      final raw = arguments['order_no'] ?? arguments['orderNo'];
+      final text = raw?.toString().trim() ?? '';
+      return text.isEmpty ? null : text;
+    }
+
+    if (arguments is String) {
+      final text = arguments.trim();
+      return text.isEmpty ? null : text;
+    }
+
+    if (arguments is int) {
+      return arguments.toString();
+    }
+
+    return null;
+  }
+
+  Future<OrderDetailModel?> _resolveOrderDetail() async {
+    final directOrderId = _orderDetailId;
+    if (directOrderId != null) {
+      return _fetchOrderDetailById(directOrderId);
+    }
+
+    final orderNo = _orderNo?.trim();
+    if (orderNo == null || orderNo.isEmpty) {
+      return null;
+    }
+
+    final sanctumToken = await _authTokenStorage.readSanctumToken();
+    if (sanctumToken == null || sanctumToken.isEmpty) {
+      throw StateError('Please login to view order details');
+    }
+
+    final orders = await _orderApiService.fetchOrders(
+      sanctumToken: sanctumToken,
+    );
+
+    for (final order in orders) {
+      if (order.orderNo.trim() == orderNo) {
+        return _fetchOrderDetailById(order.orderId);
+      }
+    }
+
+    return null;
+  }
+
+  Future<OrderDetailModel?> _fetchOrderDetailById(int orderDetailId) async {
     final sanctumToken = await _authTokenStorage.readSanctumToken();
     if (sanctumToken == null || sanctumToken.isEmpty) {
       throw StateError('Please login to view order details');
@@ -67,7 +126,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
 
   void _retry() {
     setState(() {
-      _orderDetailFuture = _fetchOrderDetail();
+      _orderDetailFuture = _resolveOrderDetail();
     });
   }
 
@@ -163,6 +222,8 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final shouldAttemptResolution = _orderDetailId != null || _orderNo != null;
+
     return Scaffold(
       backgroundColor: AppColors.greyWhiteColor,
       appBar: AppBar(
@@ -173,18 +234,45 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
         surfaceTintColor: Colors.white,
         title: const Text('Order Details'),
       ),
-      body: _orderDetailId == null
-          ? ListView(
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
-              physics: const BouncingScrollPhysics(),
-              children: const [
-                OrderSummaryProductsDetails(),
-                CartPriceDetailWidget(),
-                OrderDetailsCard(),
-                SizedBox(
-                  height: 100,
+      body: !shouldAttemptResolution
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.receipt_long_outlined,
+                      size: 56,
+                      color: Colors.black38,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Order details are unavailable',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'The notification did not include an order ID or order number that we could resolve.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey.shade700),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryGreenColor,
+                        foregroundColor: Colors.white,
+                      ),
+                      child: const Text('Go back'),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             )
           : FutureBuilder<OrderDetailModel?>(
               future: _orderDetailFuture,
@@ -225,7 +313,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                 final order = snapshot.data;
                 if (order == null) {
                   return const Center(
-                    child: Text('No order details available'),
+                    child: Text('Could not resolve this order'),
                   );
                 }
 
@@ -333,6 +421,7 @@ class _ProductDetailsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final products = order.products;
+    final canReview = order.orderStatus.trim().toLowerCase() == 'delivered';
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
       padding: const EdgeInsets.all(12),
@@ -354,12 +443,25 @@ class _ProductDetailsCard extends StatelessWidget {
             Column(
               children: [
                 for (var index = 0; index < products.length; index++) ...[
-                  _ProductLineItem(product: products[index]),
+                  _ProductLineItem(
+                    product: products[index],
+                    canReview: canReview,
+                  ),
                   if (index != products.length - 1)
                     Divider(color: Colors.grey.shade200, height: 20),
                 ],
               ],
             ),
+          if (!canReview && products.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              'You can add reviews after this order is delivered.',
+              style: TextStyle(
+                color: Colors.grey.shade600,
+                fontSize: 12,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -367,48 +469,280 @@ class _ProductDetailsCard extends StatelessWidget {
 }
 
 class _ProductLineItem extends StatelessWidget {
-  const _ProductLineItem({required this.product});
+  const _ProductLineItem({
+    required this.product,
+    required this.canReview,
+  });
 
   final OrderDetailProductModel product;
+  final bool canReview;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _OrderImage(imageUrl: product.productImage),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                product.productName,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _OrderImage(imageUrl: product.productImage),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    product.productName,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text('Qty: ${product.quantity}'),
+                  Text('Unit price: ${product.unitPrice}'),
+                  Text('Total price: ${product.totalPrice}'),
+                  if (product.fashionVariant != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Size: ${product.fashionVariant!.label}',
+                    ),
+                  ],
+                  if (product.otherVariant != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Variant: ${product.otherVariant!.label}',
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (canReview && product.productId > 0) ...[
+          const SizedBox(height: 12),
+          _OrderReviewComposer(
+            productId: product.productId,
+            productName: product.productName,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _OrderReviewComposer extends StatefulWidget {
+  const _OrderReviewComposer({
+    required this.productId,
+    required this.productName,
+  });
+
+  final int productId;
+  final String productName;
+
+  @override
+  State<_OrderReviewComposer> createState() => _OrderReviewComposerState();
+}
+
+class _OrderReviewComposerState extends State<_OrderReviewComposer> {
+  final AuthTokenStorage _authTokenStorage = AuthTokenStorage();
+  final ProductApiService _productApiService = ProductApiService();
+  final TextEditingController _reviewController = TextEditingController();
+
+  int _selectedRating = 5;
+  bool _isSubmitting = false;
+  bool _hasSubmitted = false;
+
+  @override
+  void dispose() {
+    _reviewController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitReview() async {
+    if (_isSubmitting || _hasSubmitted) return;
+
+    final sanctumToken = await _authTokenStorage.readSanctumToken();
+    if (sanctumToken == null || sanctumToken.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please login to submit a review')),
+      );
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      await _productApiService.submitProductReview(
+        sanctumToken: sanctumToken,
+        productId: widget.productId,
+        rating: _selectedRating,
+        review: _reviewController.text.trim(),
+      );
+
+      if (!mounted) return;
+
+      _reviewController.clear();
+      setState(() {
+        _hasSubmitted = true;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Review submitted successfully')),
+      );
+    } on DioException catch (exception) {
+      if (!mounted) return;
+      final responseData = exception.response?.data;
+      final message =
+          responseData is Map ? responseData['message']?.toString() : null;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message ?? 'Failed to submit review')),
+      );
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(exception.toString())),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_hasSubmitted) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xffF8FAFC),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.black12),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.verified, color: AppColors.primaryGreenColor),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Review submitted for ${widget.productName.isEmpty ? 'this item' : widget.productName}.',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xffF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.black12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Add a review',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            widget.productName,
+            style: TextStyle(
+              color: Colors.grey.shade700,
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: List.generate(
+              5,
+              (index) {
+                final rating = index + 1;
+                final isSelected = rating <= _selectedRating;
+                return GestureDetector(
+                  onTap: _isSubmitting
+                      ? null
+                      : () {
+                          setState(() {
+                            _selectedRating = rating;
+                          });
+                        },
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Icon(
+                      isSelected ? Icons.star : Icons.star_border,
+                      color: Colors.amber,
+                      size: 28,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _reviewController,
+            enabled: !_isSubmitting,
+            maxLines: 3,
+            textInputAction: TextInputAction.newline,
+            decoration: InputDecoration(
+              hintText: 'Write your review (optional)',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Colors.black12),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(
+                  color: AppColors.primaryGreenColor.withOpacity(0.8),
                 ),
               ),
-              const SizedBox(height: 6),
-              Text('Qty: ${product.quantity}'),
-              Text('Unit price: ${product.unitPrice}'),
-              Text('Total price: ${product.totalPrice}'),
-              if (product.fashionVariant != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  'Size: ${product.fashionVariant!.label}',
-                ),
-              ],
-              if (product.otherVariant != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  'Variant: ${product.otherVariant!.label}',
-                ),
-              ],
-            ],
+              fillColor: Colors.white,
+              filled: true,
+            ),
           ),
-        ),
-      ],
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _isSubmitting ? null : _submitReview,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryGreenColor,
+                foregroundColor: Colors.white,
+              ),
+              child: _isSubmitting
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Submit review'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -424,6 +758,7 @@ class _BillDetailsCard extends StatelessWidget {
       summary: CartPriceSummaryModel(
         subtotal: double.tryParse(summary.subtotal) ?? 0,
         distanceKm: 0,
+        distanceLabel: '',
         deliveryCharge: double.tryParse(summary.deliveryCharge) ?? 0,
         platformFee: double.tryParse(summary.platformFee) ?? 0,
         carryBagFee: double.tryParse(summary.carryBagFee) ?? 0,

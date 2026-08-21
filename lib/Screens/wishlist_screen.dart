@@ -272,7 +272,7 @@ class _WishlistItemCard extends StatelessWidget {
                     if (item.sellingPrice.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Text(
-                        'Rs ${item.sellingPrice}',
+                        '₹${item.sellingPrice}',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                         ),

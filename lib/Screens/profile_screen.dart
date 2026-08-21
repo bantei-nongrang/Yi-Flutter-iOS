@@ -5,7 +5,6 @@ import 'package:share_plus/share_plus.dart';
 import 'package:yi_app/Services/auth_api_service.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 
-import 'package:yi_app/constants.dart';
 import '../UI/Widgets/Atoms/list_tile.dart';
 import '../UI/Widgets/Organisms/cupertino_logout_dialog.dart';
 
@@ -246,24 +245,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   fontWeight: FontWeight.w300,
                 ),
               ),
-            Container(
-              decoration: const BoxDecoration(
-                color: Color.fromARGB(255, 216, 237, 255),
-                borderRadius: BorderRadius.all(Radius.circular(10)),
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 15),
-              margin: const EdgeInsets.symmetric(vertical: 15),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  buildIconWithLabel(assetName: kSvgIcons[0], title: 'Wallet'),
-                  buildIconWithLabel(assetName: kSvgIcons[1], title: 'Support'),
-                  buildIconWithLabel(
-                      assetName: kSvgIcons[2], title: 'Payments'),
-                ],
-              ),
-            ),
-
             // User Information
             const Text(
               'YOUR INFORMATION',
@@ -336,26 +317,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget buildIconWithLabel({@required assetName, @required String? title}) {
-    return Column(
-      children: [
-        SizedBox(
-          height: 30,
-          child: Image.network(assetName),
-        ),
-        const SizedBox(
-          height: 10,
-        ),
-        Text(
-          title!,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w300,
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class _EditProfileDialog extends StatefulWidget {

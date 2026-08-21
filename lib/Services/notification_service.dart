@@ -451,6 +451,9 @@ class NotificationService {
       case 'payment':
         return '/order';
       default:
+        if (_hasOrderRouteData(data)) {
+          return '/order';
+        }
         return null;
     }
   }
@@ -510,6 +513,18 @@ class NotificationService {
     }
 
     return null;
+  }
+
+  bool _hasOrderRouteData(Map<String, dynamic> data) {
+    return _extractString(data, const [
+              'order_detail_id',
+              'orderDetailId',
+              'order_id',
+              'orderId',
+              'order_no',
+              'orderNo',
+            ]) !=
+        null;
   }
 
   void _copyNavigatorKey(GlobalKey<NavigatorState> source) {

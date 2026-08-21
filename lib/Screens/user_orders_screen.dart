@@ -1,6 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'dart:math' as math;
 import 'package:yi_app/Models/order_list_item_model.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/order_api_service.dart';
@@ -8,7 +9,12 @@ import 'package:yi_app/app_colors.dart';
 import 'package:yi_app/constants.dart';
 
 class OrdersScreen extends StatefulWidget {
-  const OrdersScreen({super.key});
+  const OrdersScreen({
+    super.key,
+    this.arguments,
+  });
+
+  final Object? arguments;
 
   @override
   State<OrdersScreen> createState() => _OrdersScreenState();
@@ -18,6 +24,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
   final AuthTokenStorage _authTokenStorage = AuthTokenStorage();
   final OrderApiService _orderApiService = OrderApiService();
   late Future<List<OrderListItemModel>> _ordersFuture;
+  bool _didAutoOpenTargetOrder = false;
+
+  int? get _resolvedTargetOrderId => _extractOrderId(widget.arguments);
 
   @override
   void initState() {
@@ -38,6 +47,27 @@ class _OrdersScreenState extends State<OrdersScreen> {
     setState(() {
       _ordersFuture = _fetchOrders();
     });
+  }
+
+  int? _extractOrderId(Object? arguments) {
+    if (arguments is int) return arguments;
+    if (arguments is String) return int.tryParse(arguments);
+    if (arguments is Map) {
+      final raw = arguments['order_detail_id'] ??
+          arguments['orderDetailId'] ??
+          arguments['order_id'] ??
+          arguments['orderId'] ??
+          arguments['id'];
+      return int.tryParse(raw?.toString() ?? '');
+    }
+    return null;
+  }
+
+  void _openOrderDetail(int orderId) {
+    Navigator.of(context).pushNamed(
+      '/order',
+      arguments: {'order_id': orderId},
+    );
   }
 
   @override
@@ -91,6 +121,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
           }
 
           final orders = snapshot.data ?? [];
+          final targetOrderId = _resolvedTargetOrderId;
+          if (!_didAutoOpenTargetOrder &&
+              targetOrderId != null &&
+              orders.any((order) => order.orderId == targetOrderId)) {
+            _didAutoOpenTargetOrder = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              _openOrderDetail(targetOrderId);
+            });
+          }
+
           if (orders.isEmpty) {
             return RefreshIndicator(
               onRefresh: () async {
@@ -118,11 +159,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
               ),
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
               itemCount: orders.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
+              separatorBuilder: (context, index) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
-                return _OrderCard(order: orders[index]);
+                return _OrderCard(
+                  order: orders[index],
+                  onOpen: _openOrderDetail,
+                );
               },
             ),
           );
@@ -133,9 +177,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
 }
 
 class _OrderCard extends StatelessWidget {
-  const _OrderCard({required this.order});
+  const _OrderCard({
+    required this.order,
+    required this.onOpen,
+  });
 
   final OrderListItemModel order;
+  final ValueChanged<int> onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -155,17 +203,17 @@ class _OrderCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
+            color: Colors.black.withOpacity(0.035),
+            blurRadius: 12,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -179,7 +227,7 @@ class _OrderCard extends StatelessWidget {
                     math.max(0, order.productImages.length - 4),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,14 +235,14 @@ class _OrderCard extends StatelessWidget {
                       Text(
                         'Order #${order.orderNo}',
                         style: const TextStyle(
-                          fontSize: 16,
+                          fontSize: 15,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 5),
                       Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                        spacing: 6,
+                        runSpacing: 6,
                         children: [
                           _StatusChip(
                             icon: statusIcon,
@@ -204,21 +252,22 @@ class _OrderCard extends StatelessWidget {
                           _MetaChip(label: itemLabel),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       Text(
                         '$appCurrencySybmbol${order.totalAmount}',
                         style: const TextStyle(
-                          fontSize: 17,
+                          fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       if (order.deliveredDate != null &&
                           order.deliveredDate!.isNotEmpty) ...[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Text(
                           'Delivered on ${order.deliveredDate}',
                           style: TextStyle(
                             color: Colors.grey.shade600,
+                            fontSize: 12,
                           ),
                         ),
                       ],
@@ -227,20 +276,17 @@ class _OrderCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            Divider(color: Colors.grey.shade200, height: 1),
             const SizedBox(height: 10),
+            Divider(color: Colors.grey.shade200, height: 1),
+            const SizedBox(height: 6),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: () {
-                  Navigator.of(context).pushNamed(
-                    '/order',
-        arguments: {'order_id': order.orderId},
-      );
-    },
-    style: TextButton.styleFrom(
+                onPressed: () => onOpen(order.orderId),
+                style: TextButton.styleFrom(
                   foregroundColor: AppColors.primaryColor,
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 ),
                 child: const Text('View Order'),
               ),
@@ -265,11 +311,11 @@ class _OrderPreviewImages extends StatelessWidget {
   Widget build(BuildContext context) {
     if (imageUrls.isEmpty) {
       return Container(
-        height: 72,
-        width: 72,
+        height: 64,
+        width: 64,
         decoration: BoxDecoration(
           color: AppColors.greyWhiteColor,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: const Icon(Icons.inventory_2_outlined),
       );
@@ -278,10 +324,10 @@ class _OrderPreviewImages extends StatelessWidget {
     final visibleImages = imageUrls.take(4).toList();
 
     return SizedBox(
-      height: 72,
-      width: 72,
+      height: 64,
+      width: 64,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -296,24 +342,24 @@ class _OrderPreviewImages extends StatelessWidget {
               Positioned(
                 top: 0,
                 right: 0,
-                width: 34,
-                height: 34,
+                width: 30,
+                height: 30,
                 child: _PreviewTile(imageUrl: visibleImages[1]),
               ),
             if (visibleImages.length > 2)
               Positioned(
                 bottom: 0,
                 left: 0,
-                width: 34,
-                height: 34,
+                width: 30,
+                height: 30,
                 child: _PreviewTile(imageUrl: visibleImages[2]),
               ),
             if (visibleImages.length > 3)
               Positioned(
                 bottom: 0,
                 right: 0,
-                width: 34,
-                height: 34,
+                width: 30,
+                height: 30,
                 child: _PreviewTile(
                   imageUrl: visibleImages[3],
                   overflowCount: overflowCount,
@@ -365,7 +411,7 @@ class _PreviewTile extends StatelessWidget {
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
-                  fontSize: 15,
+                  fontSize: 12,
                 ),
               ),
             ),
@@ -389,16 +435,19 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Chip(
-      avatar: Icon(icon, size: 16, color: color),
+      avatar: Icon(icon, size: 14, color: color),
       label: Text(
         label,
         style: TextStyle(
           color: color,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
       ),
       backgroundColor: color.withOpacity(0.1),
       side: BorderSide(color: color.withOpacity(0.2)),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+      visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }
@@ -414,6 +463,9 @@ class _MetaChip extends StatelessWidget {
     return Chip(
       label: Text(label),
       backgroundColor: AppColors.greyWhiteColor,
+      labelStyle: const TextStyle(fontSize: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+      visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }

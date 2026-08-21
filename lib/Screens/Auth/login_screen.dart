@@ -20,7 +20,7 @@ class _LoginScreenState extends State<LoginScreen>
 
     _blinkController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 750),
+      duration: const Duration(milliseconds: 1400),
     )..repeat(reverse: true);
     _blinkOpacity = Tween<double>(
       begin: 0.15,

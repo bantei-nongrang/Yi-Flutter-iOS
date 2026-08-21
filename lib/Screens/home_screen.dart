@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:yi_app/Providers/cart_provider.dart';
+import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/front_page_product_api_service.dart';
+import 'package:yi_app/navigation_observer.dart';
 import '../UI/Widgets/Organisms/category_with_products.dart';
 import '../UI/Widgets/Organisms/home_screen_app_bar.dart';
 import '../UI/Widgets/Organisms/home_screen_category_builder.dart';
@@ -14,9 +18,57 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with RouteAware {
   int _selectedIndex = 0;
   final _frontPageProductApiService = FrontPageProductApiService();
+  final _authTokenStorage = AuthTokenStorage();
+  bool _isRouteSubscribed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncCartState();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_isRouteSubscribed) return;
+
+    final route = ModalRoute.of(context);
+    if (route is PageRoute) {
+      routeObserver.subscribe(this, route);
+      _isRouteSubscribed = true;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_isRouteSubscribed) {
+      routeObserver.unsubscribe(this);
+    }
+    super.dispose();
+  }
+
+  @override
+  void didPopNext() {
+    _syncCartState();
+  }
+
+  Future<void> _syncCartState() async {
+    final sanctumToken = await _authTokenStorage.readSanctumToken();
+    if (sanctumToken == null || sanctumToken.isEmpty || !mounted) return;
+
+    try {
+      await context.read<CartProvider>().syncFromServer(
+            sanctumToken: sanctumToken,
+          );
+    } catch (_) {
+      // Keep the local cart state if server sync fails.
+    }
+  }
 
   void _onNavTap(int index) {
     setState(() {
@@ -115,6 +167,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const HomeScreenCateogoryWidget(),
+          CatgorywithProducts(
+            title: 'Groceries',
+            fetchProducts: _frontPageProductApiService.fetchGroceryProducts,
+          ),
           CatgorywithProducts(
             title: 'Featured Products',
             fetchProducts: _frontPageProductApiService.fetchFrontPageProducts,

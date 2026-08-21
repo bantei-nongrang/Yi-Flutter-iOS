@@ -4,8 +4,8 @@ import 'package:yi_app/product_image_constants.dart';
 
 import '../Atoms/card_product_list.dart';
 
-class CatgorywithProducts extends StatelessWidget {
-  CatgorywithProducts({
+class CatgorywithProducts extends StatefulWidget {
+  const CatgorywithProducts({
     super.key,
     this.title = 'Milk and Breads',
     required this.fetchProducts,
@@ -15,42 +15,10 @@ class CatgorywithProducts extends StatelessWidget {
   final Future<List<FrontPageProductModel>> Function() fetchProducts;
 
   @override
-  Widget build(BuildContext context) {
-    return SliverToBoxAdapter(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Text(
-              title!,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 25,
-              ),
-            ),
-          ),
-          _FrontPageProductsList(
-            fetchProducts: fetchProducts,
-          ),
-        ],
-      ),
-    );
-  }
+  State<CatgorywithProducts> createState() => _CatgorywithProductsState();
 }
 
-class _FrontPageProductsList extends StatefulWidget {
-  const _FrontPageProductsList({
-    required this.fetchProducts,
-  });
-
-  final Future<List<FrontPageProductModel>> Function() fetchProducts;
-
-  @override
-  State<_FrontPageProductsList> createState() => _FrontPageProductsListState();
-}
-
-class _FrontPageProductsListState extends State<_FrontPageProductsList> {
+class _CatgorywithProductsState extends State<CatgorywithProducts> {
   late Future<List<FrontPageProductModel>> _productsFuture;
 
   @override
@@ -67,51 +35,76 @@ class _FrontPageProductsListState extends State<_FrontPageProductsList> {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: kFrontPageCardHeight,
-      child: FutureBuilder<List<FrontPageProductModel>>(
-        future: _productsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+    return FutureBuilder<List<FrontPageProductModel>>(
+      future: _productsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
+        }
 
-          if (snapshot.hasError) {
-            debugPrint('Front page products fetch failed: ${snapshot.error}');
-            return Center(
+        if (snapshot.hasError) {
+          debugPrint('Front page products fetch failed: ${snapshot.error}');
+          return SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Failed to load products'),
+                  Text('${widget.title} failed to load'),
+                  const SizedBox(height: 8),
                   TextButton(
                     onPressed: _retry,
                     child: const Text('Retry'),
                   ),
                 ],
               ),
-            );
-          }
-
-          final products = snapshot.data ?? [];
-          if (products.isEmpty) {
-            return const Center(child: Text('No products found'));
-          }
-
-          return ListView.builder(
-            itemCount: products.length,
-            padding: EdgeInsets.zero,
-            shrinkWrap: true,
-            physics: const BouncingScrollPhysics(),
-            scrollDirection: Axis.horizontal,
-            itemBuilder: (BuildContext context, int index) {
-              return ProductCardForList(
-                index: index,
-                product: products[index],
-              );
-            },
+            ),
           );
-        },
-      ),
+        }
+
+        final products = snapshot.data ?? [];
+        if (products.isEmpty) {
+          return const SliverToBoxAdapter(child: SizedBox.shrink());
+        }
+
+        return SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Text(
+                  widget.title!,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 25,
+                  ),
+                ),
+              ),
+              SizedBox(
+                height: kFrontPageCardHeight,
+                child: ListView.builder(
+                  itemCount: products.length,
+                  padding: EdgeInsets.zero,
+                  shrinkWrap: true,
+                  physics: const BouncingScrollPhysics(),
+                  scrollDirection: Axis.horizontal,
+                  itemBuilder: (BuildContext context, int index) {
+                    return ProductCardForList(
+                      index: index,
+                      product: products[index],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:yi_app/Services/cart_api_service.dart';
 
 class CartItem {
   const CartItem({
@@ -7,6 +8,7 @@ class CartItem {
     required this.productName,
     required this.price,
     required this.quantity,
+    this.cartItemId,
     this.variantId,
     this.variantType,
     this.imageUrl,
@@ -15,6 +17,7 @@ class CartItem {
   });
 
   final String cartKey;
+  final int? cartItemId;
   final int productId;
   final String productName;
   final String price;
@@ -33,11 +36,13 @@ class CartItem {
   }
 
   CartItem copyWith({
+    int? cartItemId,
     int? quantity,
     int? stock,
   }) {
     return CartItem(
       cartKey: cartKey,
+      cartItemId: cartItemId ?? this.cartItemId,
       productId: productId,
       productName: productName,
       price: price,
@@ -64,6 +69,74 @@ class CartProvider extends ChangeNotifier {
 
   bool containsProduct(int productId) {
     return _items.values.any((item) => item.productId == productId);
+  }
+
+  int quantityFor({
+    required int productId,
+    int? variantId,
+    String? variantType,
+    String? size,
+  }) {
+    final key = _cartKey(
+      productId: productId,
+      variantId: variantId,
+      variantType: variantType,
+      size: size,
+    );
+    return _items[key]?.quantity ?? 0;
+  }
+
+  int quantityForProduct(int productId) {
+    return _items.values
+        .where((item) => item.productId == productId)
+        .fold(0, (total, item) => total + item.quantity);
+  }
+
+  CartItem? itemFor({
+    required int productId,
+    int? variantId,
+    String? variantType,
+    String? size,
+  }) {
+    final key = _cartKey(
+      productId: productId,
+      variantId: variantId,
+      variantType: variantType,
+      size: size,
+    );
+    return _items[key];
+  }
+
+  CartItem? itemForProduct(int productId) {
+    final matches = itemsForProduct(productId);
+    if (matches.length != 1) return null;
+
+    return matches.first;
+  }
+
+  CartItem? itemForProductAndSize(
+    int productId,
+    String? size,
+  ) {
+    final sizeKey = size?.trim().toLowerCase() ?? '';
+    if (sizeKey.isEmpty) return itemForProduct(productId);
+
+    for (final item in _items.values) {
+      if (item.productId != productId) continue;
+
+      final itemSizeKey = item.size?.trim().toLowerCase() ?? '';
+      if (itemSizeKey == sizeKey) {
+        return item;
+      }
+    }
+
+    return null;
+  }
+
+  List<CartItem> itemsForProduct(int productId) {
+    return _items.values
+        .where((item) => item.productId == productId)
+        .toList(growable: false);
   }
 
   bool canAdd({
@@ -115,6 +188,7 @@ class CartProvider extends ChangeNotifier {
     _items[key] = existingItem == null
         ? CartItem(
             cartKey: key,
+            cartItemId: null,
             productId: productId,
             productName: productName,
             price: price,
@@ -170,10 +244,86 @@ class CartProvider extends ChangeNotifier {
     }
   }
 
+  void removeByIdentity({
+    required int productId,
+    int? variantId,
+    String? variantType,
+    String? size,
+  }) {
+    final key = _cartKey(
+      productId: productId,
+      variantId: variantId,
+      variantType: variantType,
+      size: size,
+    );
+    if (_items.remove(key) != null) {
+      notifyListeners();
+      return;
+    }
+
+    final matches =
+        _items.values.where((item) => item.productId == productId).toList();
+    if (matches.length == 1 && _items.remove(matches.first.cartKey) != null) {
+      notifyListeners();
+    }
+  }
+
   void clear() {
     if (_items.isEmpty) return;
 
     _items.clear();
+    notifyListeners();
+  }
+
+  Future<void> syncFromServer({
+    required String sanctumToken,
+  }) async {
+    final apiItems = await CartApiService().fetchItems(
+      sanctumToken: sanctumToken,
+    );
+
+    final syncedItems = <String, CartItem>{};
+
+    for (final apiItem in apiItems) {
+      final variantType = apiItem.variantType.trim().isNotEmpty
+          ? apiItem.variantType.trim()
+          : null;
+      final label = apiItem.variantLabel.trim().isNotEmpty
+          ? apiItem.variantLabel.trim()
+          : apiItem.size.trim();
+      final cartKey = _cartKey(
+        productId: apiItem.productId,
+        variantId: apiItem.variantId,
+        variantType: variantType,
+        size: label.isNotEmpty ? label : null,
+      );
+
+      final nextItem = CartItem(
+        cartKey: cartKey,
+        cartItemId: apiItem.cartItemId,
+        productId: apiItem.productId,
+        productName: apiItem.productName,
+        price: apiItem.unitPrice.toStringAsFixed(0),
+        quantity: apiItem.quantity,
+        variantId: apiItem.variantId,
+        variantType: variantType,
+        imageUrl: apiItem.imageUrl,
+        stock: apiItem.stock,
+        size: label.isNotEmpty ? label : null,
+      );
+
+      final existing = syncedItems[cartKey];
+      syncedItems[cartKey] = existing == null
+          ? nextItem
+          : existing.copyWith(
+              quantity: existing.quantity + nextItem.quantity,
+              stock: nextItem.stock,
+            );
+    }
+
+    _items
+      ..clear()
+      ..addAll(syncedItems);
     notifyListeners();
   }
 

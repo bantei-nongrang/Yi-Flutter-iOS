@@ -15,6 +15,9 @@ class ProductDetailModel {
     required this.images,
     required this.fashionVariants,
     required this.otherVariants,
+    required this.averageRating,
+    required this.ratingCount,
+    required this.reviews,
     this.stock,
   });
 
@@ -33,6 +36,9 @@ class ProductDetailModel {
   final List<ProductDetailImageModel> images;
   final List<ProductDetailVariantModel> fashionVariants;
   final List<ProductDetailVariantModel> otherVariants;
+  final double averageRating;
+  final int ratingCount;
+  final List<ProductReviewModel> reviews;
   final int? stock;
 
   List<ProductDetailVariantModel> get variants => [
@@ -76,6 +82,7 @@ class ProductDetailModel {
       json['other_variants'],
       ProductDetailVariantType.other,
     );
+    final reviews = _readReviews(json['reviews']);
     final variants = [
       ...fashionVariants,
       ...otherVariants,
@@ -108,6 +115,12 @@ class ProductDetailModel {
           : const [],
       fashionVariants: fashionVariants,
       otherVariants: otherVariants,
+      averageRating: double.tryParse(
+            json['average_rating']?.toString() ?? '',
+          ) ??
+          0,
+      ratingCount: int.tryParse(json['rating_count']?.toString() ?? '') ?? 0,
+      reviews: reviews,
       stock: primaryVariant?.stock ?? _readStock(json),
     );
   }
@@ -153,6 +166,15 @@ int? _readStock(Map<dynamic, dynamic> json) {
   return null;
 }
 
+List<ProductReviewModel> _readReviews(dynamic rawReviews) {
+  if (rawReviews is! List) return const [];
+
+  return rawReviews
+      .whereType<Map>()
+      .map((json) => ProductReviewModel.fromJson(json))
+      .toList();
+}
+
 enum ProductDetailVariantType {
   fashion,
   other,
@@ -162,9 +184,11 @@ class ProductDetailVariantModel {
   const ProductDetailVariantModel({
     required this.id,
     required this.type,
+    required this.variantName,
     required this.size,
     required this.unitValue,
     required this.unit,
+    required this.mrp,
     required this.sellingPrice,
     required this.discountPercentage,
     required this.stock,
@@ -173,9 +197,11 @@ class ProductDetailVariantModel {
 
   final int id;
   final ProductDetailVariantType type;
+  final String variantName;
   final String size;
   final String unitValue;
   final String unit;
+  final String mrp;
   final String sellingPrice;
   final String discountPercentage;
   final int? stock;
@@ -190,6 +216,9 @@ class ProductDetailVariantModel {
   }
 
   String get label {
+    final name = variantName.trim();
+    if (name.isNotEmpty) return name;
+
     if (type == ProductDetailVariantType.fashion) {
       return size.isEmpty ? 'Default' : size;
     }
@@ -222,9 +251,12 @@ class ProductDetailVariantModel {
     return ProductDetailVariantModel(
       id: variantId,
       type: type,
+      variantName:
+          json['variant_name']?.toString() ?? json['variantName']?.toString() ?? '',
       size: json['size']?.toString() ?? '',
       unitValue: json['unit_value']?.toString() ?? '',
       unit: json['unit']?.toString() ?? '',
+      mrp: json['mrp']?.toString() ?? '',
       sellingPrice: json['selling_price']?.toString() ?? '',
       discountPercentage: json['discount_percentage']?.toString() ?? '',
       stock: _readStock(json),
@@ -260,6 +292,32 @@ class ProductDetailImageModel {
       url: json['url']?.toString() ?? '',
       isPrimary:
           json['is_primary'] == true || json['is_primary']?.toString() == '1',
+    );
+  }
+}
+
+class ProductReviewModel {
+  const ProductReviewModel({
+    required this.id,
+    required this.customerName,
+    required this.rating,
+    required this.review,
+    required this.createdAt,
+  });
+
+  final int id;
+  final String customerName;
+  final double rating;
+  final String review;
+  final String createdAt;
+
+  factory ProductReviewModel.fromJson(Map<dynamic, dynamic> json) {
+    return ProductReviewModel(
+      id: _readInt(json, const ['id']),
+      customerName: json['customer_name']?.toString() ?? '',
+      rating: double.tryParse(json['rating']?.toString() ?? '') ?? 0,
+      review: json['review']?.toString() ?? '',
+      createdAt: json['created_at']?.toString() ?? '',
     );
   }
 }

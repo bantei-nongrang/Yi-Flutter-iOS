@@ -21,6 +21,9 @@ class ProductCardForList extends StatelessWidget {
     final productName = product?.productName ?? 'Amul Milk';
     final imageUrl = product?.imageUrl;
     final price = product?.price;
+    final mrp = product?.mrp;
+    final showMrp = mrp != null && mrp.isNotEmpty && mrp != price;
+    final discountText = _discountText(price, mrp);
 
     return GestureDetector(
       onTap: () {
@@ -83,84 +86,120 @@ class ProductCardForList extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            SizedBox(
-              height: 36,
-              child: Text(
-                productName,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                ),
+            Text(
+              productName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 4),
-            SizedBox(
-              height: 18,
-              child: product == null
-                  ? Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            '300gms',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.black,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Text(
-                              'Rs 100',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            SizedBox(width: 2),
-                            Text(
-                              'Rs 120',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                decoration: TextDecoration.lineThrough,
-                                color: Colors.grey,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    )
-                  : Text(
-                      price == null || price.isEmpty
-                          ? 'Price unavailable'
-                          : 'Rs $price',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Text(
+                  price == null || price.isEmpty
+                      ? 'Price unavailable'
+                      : '\u20B9$price',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                if (showMrp)
+                  Text(
+                    '\u20B9$mrp',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      decoration: TextDecoration.lineThrough,
+                      color: Colors.grey.shade600,
                     ),
+                  ),
+                if (discountText != null)
+                  Text(
+                    discountText,
+                    softWrap: true,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: Colors.green.shade700,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                if (product == null)
+                  const Text(
+                    '300gms',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.black,
+                    ),
+                  ),
+              ],
             ),
-            const Spacer(),
-            buildAddToCartButton(
-              productId: product?.productId ?? index + 1,
-              productName: productName,
-              price: product?.price ?? '100',
-              imageUrl: imageUrl,
-              stock: product?.stock,
-              size: product == null ? '300gms' : null,
+            if (product == null) ...[
+              const SizedBox(height: 2),
+              Row(
+                children: const [
+                  Text(
+                    '\u20B9100',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(width: 2),
+                  Text(
+                    '\u20B9120',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      decoration: TextDecoration.lineThrough,
+                      color: Colors.grey,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            Align(
+              alignment: Alignment.centerRight,
+              child: buildAddToCartButton(
+                productId: product?.productId ?? index + 1,
+                productName: productName,
+                price: product?.price ?? '100',
+                imageUrl: imageUrl,
+                stock: product?.stock,
+                size: product == null ? '300gms' : null,
+              ),
             ),
           ],
         ),
       ),
     );
   }
+}
+
+String? _discountText(String? price, String? mrp) {
+  final sellingPrice = double.tryParse(price ?? '');
+  final regularPrice = double.tryParse(mrp ?? '');
+
+  if (sellingPrice == null || regularPrice == null) return null;
+  if (regularPrice <= sellingPrice || regularPrice <= 0) return null;
+
+  final discount = ((regularPrice - sellingPrice) / regularPrice) * 100;
+  final roundedDiscount = discount.round();
+  if (roundedDiscount <= 0) return null;
+
+  return '$roundedDiscount% off';
 }
 
 class _ProductListImage extends StatelessWidget {

@@ -132,8 +132,9 @@ class AppRouter {
           animationDirection: AnimationDirection.rightToLeft,
         );
       case "/orders":
+        final arguments = settings.arguments;
         return ScalePageRoute(
-          builder: (_) => const OrdersScreen(),
+          builder: (_) => OrdersScreen(arguments: arguments),
           animationDirection: AnimationDirection.rightToLeft,
         );
       case "/order":

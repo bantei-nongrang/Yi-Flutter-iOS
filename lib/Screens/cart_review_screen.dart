@@ -1,16 +1,17 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:yi_app/Models/cart_checkout_arguments.dart';
 import 'package:yi_app/Models/cart_screen_arguments.dart';
 import 'package:yi_app/Models/cart_summary_model.dart';
 import 'package:yi_app/Models/user_address.dart';
+import 'package:yi_app/Providers/cart_provider.dart';
 import 'package:yi_app/Services/address_api_service.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/cart_api_service.dart';
 import 'package:yi_app/app_colors.dart';
 
 import '../UI/Widgets/Atoms/card_cancellation_policy.dart';
-import '../UI/Widgets/Atoms/card_gift_cart_screen.dart';
 import '../UI/Widgets/Atoms/card_product_cart_screen.dart';
 import '../UI/Widgets/Organisms/card_apply_coupon.dart';
 import '../UI/Widgets/Organisms/card_cart_prices_detail.dart';
@@ -117,13 +118,47 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
         );
       }
 
+      if (quantity <= 0) {
+        context.read<CartProvider>().removeByIdentity(
+              productId: item.productId,
+              variantId: item.variantId,
+              variantType: item.variantType,
+              size: item.variantLabel.isNotEmpty ? item.variantLabel : item.size,
+            );
+      }
+
       await _loadSummary();
+      if (mounted) {
+        await context.read<CartProvider>().syncFromServer(
+              sanctumToken: token,
+            );
+      }
     } on DioException catch (exception) {
       if (!mounted) return;
       final message = exception.response?.data is Map
           ? exception.response?.data['message']?.toString()
           : null;
       final statusCode = exception.response?.statusCode;
+      final isMissingCartItem = statusCode == 404 ||
+          (message?.toLowerCase().contains('no query results') == true);
+
+      if (isMissingCartItem) {
+        if (quantity <= 0) {
+          context.read<CartProvider>().removeByIdentity(
+                productId: item.productId,
+                variantId: item.variantId,
+                variantType: item.variantType,
+                size: item.variantLabel.isNotEmpty ? item.variantLabel : item.size,
+              );
+        }
+        await _loadSummary();
+        if (mounted) {
+          await context.read<CartProvider>().syncFromServer(
+                sanctumToken: token,
+              );
+        }
+        return;
+      }
       _showMessage(
         statusCode == 401 || statusCode == 403
             ? 'Session expired. Please login again.'
@@ -272,7 +307,6 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
                     message: 'Some items are out of stock',
                   ),
                 ),
-              const OrderGiftCard(),
               const CancellationPolicyCard(),
               const SizedBox(height: 16),
               Container(

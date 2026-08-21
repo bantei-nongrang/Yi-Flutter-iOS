@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:yi_app/Models/product_list_item_model.dart';
 import 'package:yi_app/Services/product_api_service.dart';
-import 'package:yi_app/product_image_constants.dart';
 
 import '../UI/Widgets/Atoms/card_product.dart';
 import '../app_colors.dart';
@@ -211,11 +210,7 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
   @override
   Widget build(BuildContext context) {
     final query = _searchController.text.trim();
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final cardWidth = (screenWidth - 24 - 24 - 8) / 2;
-    const textSectionHeight = 92.0;
-    final imageHeight = productImageHeightForWidth(cardWidth);
-    final childAspectRatio = cardWidth / (imageHeight + textSectionHeight);
+    const searchCardHeight = 270.0;
 
     return Scaffold(
       backgroundColor: AppColors.greyWhiteColor,
@@ -273,6 +268,7 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                     borderRadius: BorderRadius.circular(14),
                     color: Colors.white,
                     child: TextField(
+                      autofocus: true,
                       controller: _searchController,
                       textInputAction: TextInputAction.search,
                       onChanged: _onQueryChanged,
@@ -397,13 +393,14 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                       crossAxisCount: 2,
                       mainAxisSpacing: 8,
                       crossAxisSpacing: 8,
-                      childAspectRatio: childAspectRatio,
+                      mainAxisExtent: searchCardHeight,
                     ),
                     delegate: SliverChildBuilderDelegate(
                       (context, index) {
                         return ProductCard(
                           product: _products[index],
                           showSize: false,
+                          compact: true,
                         );
                       },
                       childCount: _products.length,

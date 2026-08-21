@@ -31,7 +31,6 @@ class CategoryWidget extends StatelessWidget {
               color: const Color(0xffEEF5FF),
               borderRadius: BorderRadius.circular(10.0),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 0),
             child: AspectRatio(
               aspectRatio: 1,
               child: _CategoryImage(imageUrl: category.imageUrl),
@@ -63,23 +62,34 @@ class _CategoryImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = imageUrl;
     if (url == null || url.isEmpty) {
-      return const Icon(
-        Icons.category_outlined,
-        color: Colors.grey,
-        size: 34,
-      );
-    }
-
-    return Image.network(
-      url,
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) {
-        return const Icon(
+      return const Center(
+        child: Icon(
           Icons.category_outlined,
           color: Colors.grey,
           size: 34,
-        );
-      },
+        ),
+      );
+    }
+
+    return SizedBox.expand(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10.0),
+        child: Image.network(
+          url,
+          width: double.infinity,
+          height: double.infinity,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) {
+            return const Center(
+              child: Icon(
+                Icons.category_outlined,
+                color: Colors.grey,
+                size: 34,
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }
