@@ -83,6 +83,33 @@ class ProductApiService {
     );
   }
 
+  Future<Response<dynamic>> updateProductReview({
+    required String sanctumToken,
+    required int productId,
+    required int rating,
+    String? review,
+  }) {
+    return _dio.post(
+      '${AuthApiService.apiBaseUrl}/product-reviews',
+      data: {
+        'product_id': productId,
+        'rating': rating,
+        if (review != null && review.trim().isNotEmpty) 'review': review.trim(),
+      },
+      options: _authJsonOptions(sanctumToken),
+    );
+  }
+
+  Future<Response<dynamic>> deleteProductReview({
+    required String sanctumToken,
+    required int reviewId,
+  }) {
+    return _dio.delete(
+      '${AuthApiService.apiBaseUrl}/delete/rating_and_review/$reviewId',
+      options: _authJsonOptions(sanctumToken),
+    );
+  }
+
   Options _jsonOptions() {
     return Options(
       headers: {

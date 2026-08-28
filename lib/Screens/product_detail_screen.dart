@@ -5,6 +5,7 @@ import 'package:yi_app/Models/product_detail_arguments.dart';
 import 'package:yi_app/Models/product_detail_model.dart';
 import 'package:yi_app/Models/wishlist_item_model.dart';
 import 'package:yi_app/Providers/cart_provider.dart';
+import 'package:yi_app/Services/auth_api_service.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/cart_api_service.dart';
 import 'package:yi_app/Services/product_api_service.dart';
@@ -32,6 +33,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   late Future<ProductDetailModel> _productDetailFuture;
   ProductDetailModel? _productDetail;
+  Map<String, dynamic>? _currentUserProfile;
   bool _isAddingToWishlist = false;
   bool _isWishlisted = false;
   int? _wishlistId;
@@ -83,12 +85,65 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   void initState() {
     super.initState();
     _productDetailFuture = _fetchProductDetail();
+    _loadCurrentUserProfile();
     _syncWishlistState();
   }
 
   @override
   void dispose() {
     super.dispose();
+  }
+
+  Future<void> _loadCurrentUserProfile() async {
+    try {
+      final sanctumToken = await _authTokenStorage.readSanctumToken();
+      if (sanctumToken == null || sanctumToken.isEmpty) return;
+
+      final response = await AuthApiService().profile(
+        sanctumToken: sanctumToken,
+      );
+      final profileData = AuthApiService().extractUserData(response.data);
+      if (!mounted || profileData == null) return;
+
+      setState(() {
+        _currentUserProfile = profileData;
+      });
+    } catch (_) {
+      // If profile lookup fails, we simply hide edit/delete actions.
+    }
+  }
+
+  int? get _currentUserId {
+    final profile = _currentUserProfile;
+    if (profile == null) return null;
+
+    final rawId = profile['id'] ?? profile['user_id'] ?? profile['userId'];
+    return int.tryParse(rawId?.toString() ?? '');
+  }
+
+  String get _currentUserName {
+    final profile = _currentUserProfile;
+    if (profile == null) return '';
+
+    final rawName = profile['name'] ?? profile['full_name'] ?? profile['fullName'];
+    return rawName?.toString().trim() ?? '';
+  }
+
+  bool _isMyReview(ProductReviewModel review) {
+    final currentUserId = _currentUserId;
+    if (currentUserId != null && review.userId != null) {
+      return review.userId == currentUserId;
+    }
+
+    final currentUserName = _currentUserName.toLowerCase();
+    final reviewName = review.customerName.trim().toLowerCase();
+    return currentUserName.isNotEmpty && currentUserName == reviewName;
+  }
+
+  Future<void> _reloadProductDetail() async {
+    setState(() {
+      _productDetailFuture = _fetchProductDetail();
+    });
   }
 
   Future<ProductDetailModel> _fetchProductDetail() async {
@@ -277,6 +332,203 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   Future<void> _toggleWishlist() {
     return _isWishlisted ? _removeFromWishlist() : _addToWishlist();
+  }
+
+  Future<void> _editReview(ProductReviewModel review) async {
+    final result = await _showReviewEditor(
+      title: 'Edit review',
+      initialRating: review.rating.round().clamp(1, 5).toInt(),
+      initialReview: review.review,
+      confirmLabel: 'Update',
+    );
+
+    if (result == null) return;
+
+    final sanctumToken = await _authTokenStorage.readSanctumToken();
+    if (sanctumToken == null || sanctumToken.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please login to update a review')),
+      );
+      return;
+    }
+
+    try {
+      await _productApiService.updateProductReview(
+        sanctumToken: sanctumToken,
+        productId: arguments.productId,
+        rating: result.rating,
+        review: result.review,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Review updated successfully')),
+      );
+      await _reloadProductDetail();
+    } on DioException catch (exception) {
+      if (!mounted) return;
+      final responseData = exception.response?.data;
+      final message =
+          responseData is Map ? responseData['message']?.toString() : null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message ?? 'Failed to update review')),
+      );
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(exception.toString())),
+      );
+    }
+  }
+
+  Future<void> _deleteReview(ProductReviewModel review) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Delete review'),
+          content: const Text('Do you want to delete this review?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldDelete != true) return;
+
+    final sanctumToken = await _authTokenStorage.readSanctumToken();
+    if (sanctumToken == null || sanctumToken.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please login to delete a review')),
+      );
+      return;
+    }
+
+    try {
+      await _productApiService.deleteProductReview(
+        sanctumToken: sanctumToken,
+        reviewId: review.id,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Review deleted successfully')),
+      );
+      await _reloadProductDetail();
+    } on DioException catch (exception) {
+      if (!mounted) return;
+      final responseData = exception.response?.data;
+      final message =
+          responseData is Map ? responseData['message']?.toString() : null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message ?? 'Failed to delete review')),
+      );
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(exception.toString())),
+      );
+    }
+  }
+
+  Future<_ReviewEditorResult?> _showReviewEditor({
+    required String title,
+    required int initialRating,
+    required String initialReview,
+    required String confirmLabel,
+  }) async {
+    final reviewController = TextEditingController(text: initialReview);
+    var selectedRating = initialRating;
+
+    final result = await showDialog<_ReviewEditorResult>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text(title),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: List.generate(5, (index) {
+                        final rating = index + 1;
+                        final isSelected = rating <= selectedRating;
+                        return GestureDetector(
+                          onTap: () {
+                            setDialogState(() {
+                              selectedRating = rating;
+                            });
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: Icon(
+                              isSelected ? Icons.star : Icons.star_border,
+                              color: Colors.amber,
+                              size: 28,
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: reviewController,
+                      maxLines: 4,
+                      decoration: const InputDecoration(
+                        labelText: 'Review',
+                        hintText: 'Write your review',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(null),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop(
+                      _ReviewEditorResult(
+                        rating: selectedRating,
+                        review: reviewController.text.trim(),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryGreenColor,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: Text(confirmLabel),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    reviewController.dispose();
+    return result;
   }
 
   Future<void> _addToCart() async {
@@ -507,6 +759,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             isAddingToWishlist: _isAddingToWishlist,
             isWishlisted: _isWishlisted,
             onToggleWishlist: _toggleWishlist,
+            isMyReview: _isMyReview,
+            onEditReview: _editReview,
+            onDeleteReview: _deleteReview,
           );
         },
       ),
@@ -532,6 +787,9 @@ class _ProductDetailBody extends StatelessWidget {
     required this.isAddingToWishlist,
     required this.isWishlisted,
     required this.onToggleWishlist,
+    required this.isMyReview,
+    required this.onEditReview,
+    required this.onDeleteReview,
   });
 
   final ProductDetailModel? detail;
@@ -550,6 +808,9 @@ class _ProductDetailBody extends StatelessWidget {
   final bool isAddingToWishlist;
   final bool isWishlisted;
   final Future<void> Function() onToggleWishlist;
+  final bool Function(ProductReviewModel review) isMyReview;
+  final Future<void> Function(ProductReviewModel review) onEditReview;
+  final Future<void> Function(ProductReviewModel review) onDeleteReview;
 
   @override
   Widget build(BuildContext context) {
@@ -820,7 +1081,12 @@ class _ProductDetailBody extends StatelessWidget {
                       const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     final review = reviews[index];
-                    return _ReviewCard(review: review);
+                    return _ReviewCard(
+                      review: review,
+                      canEdit: false,
+                      onEdit: () {},
+                      onDelete: () {},
+                    );
                   },
                 ),
               ],
@@ -1070,9 +1336,17 @@ class _ProductDetailImage extends StatelessWidget {
 }
 
 class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({required this.review});
+  const _ReviewCard({
+    required this.review,
+    required this.canEdit,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   final ProductReviewModel review;
+  final bool canEdit;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -1110,6 +1384,33 @@ class _ReviewCard extends StatelessWidget {
                     review.rating.toStringAsFixed(1),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
+                  if (canEdit) ...[
+                    const SizedBox(width: 4),
+                    PopupMenuButton<String>(
+                      padding: EdgeInsets.zero,
+                      iconSize: 18,
+                      onSelected: (value) {
+                        switch (value) {
+                          case 'edit':
+                            onEdit();
+                            break;
+                          case 'delete':
+                            onDelete();
+                            break;
+                        }
+                      },
+                      itemBuilder: (context) => const [
+                        PopupMenuItem<String>(
+                          value: 'edit',
+                          child: Text('Edit'),
+                        ),
+                        PopupMenuItem<String>(
+                          value: 'delete',
+                          child: Text('Delete'),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ],
@@ -1130,6 +1431,16 @@ class _ReviewCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ReviewEditorResult {
+  const _ReviewEditorResult({
+    required this.rating,
+    required this.review,
+  });
+
+  final int rating;
+  final String review;
 }
 
 List<String> _parseSizes(String? rawSize) {

@@ -7,9 +7,11 @@ class CartPriceDetailWidget extends StatelessWidget {
   const CartPriceDetailWidget({
     super.key,
     this.summary,
+    this.showDistance = true,
   });
 
   final CartPriceSummaryModel? summary;
+  final bool showDistance;
 
   @override
   Widget build(BuildContext context) {
@@ -42,13 +44,15 @@ class CartPriceDetailWidget extends StatelessWidget {
                 title: 'Item total',
                 value: _formatCurrency(subtotal),
               ),
+              const SizedBox(height: 10),
               if (cartSummary != null) ...[
-                const SizedBox(height: 10),
-                _BillRow(
-                  title: 'Distance',
-                  value: _formatDistance(cartSummary),
-                ),
-                const SizedBox(height: 10),
+                if (showDistance) ...[
+                  _BillRow(
+                    title: 'Distance',
+                    value: _formatDistance(cartSummary),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 _BillRow(
                   title: 'Delivery charge',
                   value: _formatCurrency(cartSummary.deliveryCharge),

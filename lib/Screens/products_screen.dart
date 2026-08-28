@@ -83,7 +83,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ),
             ],
           ),
-          const BottomStickyContainer()
+          const BottomStickyContainer(),
         ],
       ),
     );

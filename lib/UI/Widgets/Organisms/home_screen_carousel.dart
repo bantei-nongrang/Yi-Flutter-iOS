@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:yi_app/Models/carousel_model.dart';
+import 'package:yi_app/Models/products_route_arguments.dart';
 import 'package:yi_app/Services/carousel_api_service.dart';
 
 class HomeScreenCarousel extends StatefulWidget {
@@ -12,11 +15,38 @@ class HomeScreenCarousel extends StatefulWidget {
 class _HomeScreenCarouselState extends State<HomeScreenCarousel> {
   final CarouselApiService _carouselApiService = CarouselApiService();
   late final Future<List<CarouselModel>> _carouselsFuture;
+  final PageController _pageController = PageController();
+  int _currentPage = 0;
+  bool _autoScrollInitialized = false;
 
   @override
   void initState() {
     super.initState();
     _carouselsFuture = _carouselApiService.fetchCarousels();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _startAutoScroll(int itemCount) {
+    if (_autoScrollInitialized || itemCount <= 1) return;
+    _autoScrollInitialized = true;
+
+    Future.doWhile(() async {
+      await Future.delayed(const Duration(seconds: 4));
+      if (!mounted) return false;
+
+      final nextPage = (_currentPage + 1) % itemCount;
+      await _pageController.animateToPage(
+        nextPage,
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeInOut,
+      );
+      return mounted;
+    });
   }
 
   @override
@@ -38,38 +68,54 @@ class _HomeScreenCarouselState extends State<HomeScreenCarousel> {
               );
             }
 
+            _startAutoScroll(carousels.length);
+
             return PageView.builder(
+              controller: _pageController,
               itemCount: carousels.length,
+              onPageChanged: (index) {
+                _currentPage = index;
+              },
               itemBuilder: (BuildContext context, int index) {
                 final carousel = carousels[index];
 
-                return Container(
-                  margin:
+                return Padding(
+                  padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  height: 200,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10.0),
+                  child: Material(
                     color: const Color(0xffEEF5FF),
-                  ),
-                  child: ClipRRect(
                     borderRadius: BorderRadius.circular(10.0),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Image.network(
-                          carousel.imageUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return const Center(
-                              child: Icon(
-                                Icons.image_not_supported_outlined,
-                                size: 42,
-                                color: Colors.grey,
-                              ),
-                            );
-                          },
-                        ),
-                      ],
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: carousel.categoryId <= 0
+                          ? null
+                          : () {
+                              Navigator.of(context).pushNamed(
+                                '/products',
+                                arguments: ProductsRouteArguments(
+                                  categoryId: carousel.categoryId,
+                                  categoryName: carousel.title,
+                                ),
+                              );
+                            },
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.network(
+                            carousel.imageUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return const Center(
+                                child: Icon(
+                                  Icons.image_not_supported_outlined,
+                                  size: 42,
+                                  color: Colors.grey,
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 );

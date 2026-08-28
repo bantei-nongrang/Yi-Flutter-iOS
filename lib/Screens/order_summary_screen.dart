@@ -2,7 +2,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:yi_app/Models/cart_summary_model.dart';
 import 'package:yi_app/Models/order_detail_model.dart';
+import 'package:yi_app/Models/product_detail_model.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
+import 'package:yi_app/Services/auth_api_service.dart';
 import 'package:yi_app/Services/order_api_service.dart';
 import 'package:yi_app/Services/product_api_service.dart';
 import 'package:yi_app/app_colors.dart';
@@ -22,10 +24,12 @@ class OrderSummaryScreen extends StatefulWidget {
 
 class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
   final AuthTokenStorage _authTokenStorage = AuthTokenStorage();
+  final AuthApiService _authApiService = AuthApiService();
   final OrderApiService _orderApiService = OrderApiService();
   late final int? _orderDetailId;
   late final String? _orderNo;
   late Future<OrderDetailModel?> _orderDetailFuture;
+  Map<String, dynamic>? _currentUserProfile;
 
   @override
   void initState() {
@@ -33,6 +37,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     _orderDetailId = _extractOrderDetailId(widget.arguments);
     _orderNo = _extractOrderNo(widget.arguments);
     _orderDetailFuture = _resolveOrderDetail();
+    _loadCurrentUserProfile();
   }
 
   int? _extractOrderDetailId(Object? arguments) {
@@ -122,6 +127,34 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
       sanctumToken: sanctumToken,
       orderDetailId: orderDetailId,
     );
+  }
+
+  Future<void> _loadCurrentUserProfile() async {
+    try {
+      final sanctumToken = await _authTokenStorage.readSanctumToken();
+      if (sanctumToken == null || sanctumToken.isEmpty) return;
+
+      final response = await _authApiService.profile(
+        sanctumToken: sanctumToken,
+      );
+      final profile = _authApiService.extractUserData(response.data);
+      if (!mounted || profile == null) return;
+
+      setState(() {
+        _currentUserProfile = profile;
+      });
+    } catch (_) {
+      // Hide review ownership actions when the profile cannot be loaded.
+    }
+  }
+
+  String get _currentUserName {
+    final profile = _currentUserProfile;
+    if (profile == null) return '';
+
+    final rawName =
+        profile['name'] ?? profile['full_name'] ?? profile['fullName'];
+    return rawName?.toString().trim() ?? '';
   }
 
   void _retry() {
@@ -327,7 +360,10 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                       physics: const BouncingScrollPhysics(),
                       children: [
                         _OrderHeader(order: order),
-                        _ProductDetailsCard(order: order),
+                        _ProductDetailsCard(
+                          order: order,
+                          currentUserName: _currentUserName,
+                        ),
                         _BillDetailsCard(summary: order.summary),
                         _AddressCard(address: order.address),
                         _OrderMetaCard(order: order),
@@ -414,9 +450,13 @@ class _OrderHeader extends StatelessWidget {
 }
 
 class _ProductDetailsCard extends StatelessWidget {
-  const _ProductDetailsCard({required this.order});
+  const _ProductDetailsCard({
+    required this.order,
+    required this.currentUserName,
+  });
 
   final OrderDetailModel order;
+  final String currentUserName;
 
   @override
   Widget build(BuildContext context) {
@@ -446,6 +486,7 @@ class _ProductDetailsCard extends StatelessWidget {
                   _ProductLineItem(
                     product: products[index],
                     canReview: canReview,
+                    currentUserName: currentUserName,
                   ),
                   if (index != products.length - 1)
                     Divider(color: Colors.grey.shade200, height: 20),
@@ -472,10 +513,12 @@ class _ProductLineItem extends StatelessWidget {
   const _ProductLineItem({
     required this.product,
     required this.canReview,
+    required this.currentUserName,
   });
 
   final OrderDetailProductModel product;
   final bool canReview;
+  final String currentUserName;
 
   @override
   Widget build(BuildContext context) {
@@ -491,29 +534,32 @@ class _ProductLineItem extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    product.productName,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 2,
+                    children: [
+                      Text(
+                        product.productName,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (_productVariantLabel(product).isNotEmpty)
+                        Text(
+                          _productVariantLabel(product),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 6),
                   Text('Qty: ${product.quantity}'),
                   Text('Unit price: ${product.unitPrice}'),
                   Text('Total price: ${product.totalPrice}'),
-                  if (product.fashionVariant != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      'Size: ${product.fashionVariant!.label}',
-                    ),
-                  ],
-                  if (product.otherVariant != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      'Variant: ${product.otherVariant!.label}',
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -524,6 +570,7 @@ class _ProductLineItem extends StatelessWidget {
           _OrderReviewComposer(
             productId: product.productId,
             productName: product.productName,
+            currentUserName: currentUserName,
           ),
         ],
       ],
@@ -531,14 +578,30 @@ class _ProductLineItem extends StatelessWidget {
   }
 }
 
+String _productVariantLabel(OrderDetailProductModel product) {
+  final fashionVariant = product.fashionVariant?.label.trim() ?? '';
+  if (fashionVariant.isNotEmpty) {
+    return fashionVariant;
+  }
+
+  final otherVariant = product.otherVariant?.label.trim() ?? '';
+  if (otherVariant.isNotEmpty) {
+    return otherVariant;
+  }
+
+  return '';
+}
+
 class _OrderReviewComposer extends StatefulWidget {
   const _OrderReviewComposer({
     required this.productId,
     required this.productName,
+    required this.currentUserName,
   });
 
   final int productId;
   final String productName;
+  final String currentUserName;
 
   @override
   State<_OrderReviewComposer> createState() => _OrderReviewComposerState();
@@ -547,21 +610,59 @@ class _OrderReviewComposer extends StatefulWidget {
 class _OrderReviewComposerState extends State<_OrderReviewComposer> {
   final AuthTokenStorage _authTokenStorage = AuthTokenStorage();
   final ProductApiService _productApiService = ProductApiService();
-  final TextEditingController _reviewController = TextEditingController();
+  late Future<ProductDetailModel> _productDetailFuture;
 
-  int _selectedRating = 5;
-  bool _isSubmitting = false;
-  bool _hasSubmitted = false;
+  ProductReviewModel? _myReview;
 
   @override
-  void dispose() {
-    _reviewController.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _productDetailFuture = _loadProductDetail();
   }
 
-  Future<void> _submitReview() async {
-    if (_isSubmitting || _hasSubmitted) return;
+  @override
+  void didUpdateWidget(covariant _OrderReviewComposer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.productId != widget.productId ||
+        oldWidget.currentUserName != widget.currentUserName) {
+      _productDetailFuture = _loadProductDetail();
+    }
+  }
 
+  Future<ProductDetailModel> _loadProductDetail() async {
+    final detail =
+        await _productApiService.fetchProductDetail(widget.productId);
+    if (mounted) {
+      setState(() {
+        _myReview = _findMyReview(detail.reviews);
+      });
+    }
+    return detail;
+  }
+
+  ProductReviewModel? _findMyReview(List<ProductReviewModel> reviews) {
+    final currentName = widget.currentUserName.trim().toLowerCase();
+    if (currentName.isEmpty) return null;
+
+    for (final review in reviews) {
+      if (review.customerName.trim().toLowerCase() == currentName) {
+        return review;
+      }
+    }
+
+    return null;
+  }
+
+  Future<void> _reload() async {
+    setState(() {
+      _productDetailFuture = _loadProductDetail();
+    });
+  }
+
+  Future<void> _submitReview({
+    required int rating,
+    required String review,
+  }) async {
     final sanctumToken = await _authTokenStorage.readSanctumToken();
     if (sanctumToken == null || sanctumToken.isEmpty) {
       if (!mounted) return;
@@ -571,34 +672,24 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
       return;
     }
 
-    setState(() {
-      _isSubmitting = true;
-    });
-
     try {
       await _productApiService.submitProductReview(
         sanctumToken: sanctumToken,
         productId: widget.productId,
-        rating: _selectedRating,
-        review: _reviewController.text.trim(),
+        rating: rating,
+        review: review,
       );
 
       if (!mounted) return;
-
-      _reviewController.clear();
-      setState(() {
-        _hasSubmitted = true;
-      });
-
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Review submitted successfully')),
       );
+      await _reload();
     } on DioException catch (exception) {
       if (!mounted) return;
       final responseData = exception.response?.data;
       final message =
           responseData is Map ? responseData['message']?.toString() : null;
-
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message ?? 'Failed to submit review')),
       );
@@ -607,6 +698,281 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(exception.toString())),
       );
+    }
+  }
+
+  Future<void> _editReview(ProductReviewModel review) async {
+    final result = await _showReviewEditor(
+      title: 'Edit review',
+      initialRating: review.rating.round().clamp(1, 5).toInt(),
+      initialReview: review.review,
+      confirmLabel: 'Update',
+    );
+
+    if (result == null) return;
+
+    final sanctumToken = await _authTokenStorage.readSanctumToken();
+    if (sanctumToken == null || sanctumToken.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please login to update a review')),
+      );
+      return;
+    }
+
+    try {
+      await _productApiService.updateProductReview(
+        sanctumToken: sanctumToken,
+        productId: widget.productId,
+        rating: result.rating,
+        review: result.review,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Review updated successfully')),
+      );
+      await _reload();
+    } on DioException catch (exception) {
+      if (!mounted) return;
+      final responseData = exception.response?.data;
+      final message =
+          responseData is Map ? responseData['message']?.toString() : null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message ?? 'Failed to update review')),
+      );
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(exception.toString())),
+      );
+    }
+  }
+
+  Future<void> _deleteReview(ProductReviewModel review) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Delete review'),
+          content: const Text('Do you want to delete this review?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldDelete != true) return;
+
+    final sanctumToken = await _authTokenStorage.readSanctumToken();
+    if (sanctumToken == null || sanctumToken.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please login to delete a review')),
+      );
+      return;
+    }
+
+    try {
+      await _productApiService.deleteProductReview(
+        sanctumToken: sanctumToken,
+        reviewId: review.id,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Review deleted successfully')),
+      );
+      await _reload();
+    } on DioException catch (exception) {
+      if (!mounted) return;
+      final responseData = exception.response?.data;
+      final message =
+          responseData is Map ? responseData['message']?.toString() : null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message ?? 'Failed to delete review')),
+      );
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(exception.toString())),
+      );
+    }
+  }
+
+  Future<_ReviewEditorResult?> _showReviewEditor({
+    required String title,
+    required int initialRating,
+    required String initialReview,
+    required String confirmLabel,
+  }) async {
+    final reviewController = TextEditingController(text: initialReview);
+    var selectedRating = initialRating;
+
+    final result = await showDialog<_ReviewEditorResult>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text(title),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: List.generate(5, (index) {
+                        final rating = index + 1;
+                        final isSelected = rating <= selectedRating;
+                        return GestureDetector(
+                          onTap: () {
+                            setDialogState(() {
+                              selectedRating = rating;
+                            });
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: Icon(
+                              isSelected ? Icons.star : Icons.star_border,
+                              color: Colors.amber,
+                              size: 28,
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: reviewController,
+                      maxLines: 4,
+                      decoration: const InputDecoration(
+                        labelText: 'Review',
+                        hintText: 'Write your review',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(null),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop(
+                      _ReviewEditorResult(
+                        rating: selectedRating,
+                        review: reviewController.text.trim(),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryGreenColor,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: Text(confirmLabel),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    reviewController.dispose();
+    return result;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<ProductDetailModel>(
+      future: _productDetailFuture,
+      builder: (context, snapshot) {
+        final isLoading = snapshot.connectionState == ConnectionState.waiting;
+        final detail = snapshot.data;
+
+        if (snapshot.hasError && detail == null) {
+          return const SizedBox.shrink();
+        }
+
+        final myReview = _myReview;
+        if (myReview != null) {
+          return _ExistingReviewCard(
+            review: myReview,
+            isLoading: isLoading,
+            onEdit: () => _editReview(myReview),
+            onDelete: () => _deleteReview(myReview),
+          );
+        }
+
+        return _NewReviewComposer(
+          productName: widget.productName,
+          isLoading: isLoading,
+          onSubmit: _submitReview,
+        );
+      },
+    );
+  }
+}
+
+class _NewReviewComposer extends StatefulWidget {
+  const _NewReviewComposer({
+    required this.productName,
+    required this.isLoading,
+    required this.onSubmit,
+  });
+
+  final String productName;
+  final bool isLoading;
+  final Future<void> Function({
+    required int rating,
+    required String review,
+  }) onSubmit;
+
+  @override
+  State<_NewReviewComposer> createState() => _NewReviewComposerState();
+}
+
+class _NewReviewComposerState extends State<_NewReviewComposer> {
+  final TextEditingController _reviewController = TextEditingController();
+  int _selectedRating = 5;
+  bool _isSubmitting = false;
+
+  @override
+  void dispose() {
+    _reviewController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      await widget.onSubmit(
+        rating: _selectedRating,
+        review: _reviewController.text.trim(),
+      );
+      if (!mounted) return;
+      _reviewController.clear();
     } finally {
       if (mounted) {
         setState(() {
@@ -618,30 +984,6 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
 
   @override
   Widget build(BuildContext context) {
-    if (_hasSubmitted) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: const Color(0xffF8FAFC),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.black12),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.verified, color: AppColors.primaryGreenColor),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Review submitted for ${widget.productName.isEmpty ? 'this item' : widget.productName}.',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -676,7 +1018,7 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
                 final rating = index + 1;
                 final isSelected = rating <= _selectedRating;
                 return GestureDetector(
-                  onTap: _isSubmitting
+                  onTap: _isSubmitting || widget.isLoading
                       ? null
                       : () {
                           setState(() {
@@ -698,7 +1040,7 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
           const SizedBox(height: 12),
           TextField(
             controller: _reviewController,
-            enabled: !_isSubmitting,
+            enabled: !_isSubmitting && !widget.isLoading,
             maxLines: 3,
             textInputAction: TextInputAction.newline,
             decoration: InputDecoration(
@@ -724,7 +1066,7 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: _isSubmitting ? null : _submitReview,
+              onPressed: _isSubmitting || widget.isLoading ? null : _submit,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryGreenColor,
                 foregroundColor: Colors.white,
@@ -747,6 +1089,105 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
   }
 }
 
+class _ExistingReviewCard extends StatelessWidget {
+  const _ExistingReviewCard({
+    required this.review,
+    required this.isLoading,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final ProductReviewModel review;
+  final bool isLoading;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xffF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.black12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Your review',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              PopupMenuButton<String>(
+                padding: EdgeInsets.zero,
+                iconSize: 18,
+                onSelected: (value) {
+                  switch (value) {
+                    case 'edit':
+                      onEdit();
+                      break;
+                    case 'delete':
+                      onDelete();
+                      break;
+                  }
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem<String>(
+                    value: 'edit',
+                    child: Text('Edit'),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'delete',
+                    child: Text('Delete'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Icon(Icons.star, size: 14, color: Colors.amber),
+              const SizedBox(width: 2),
+              Text(
+                review.rating.toStringAsFixed(1),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              if (isLoading) ...[
+                const SizedBox(width: 8),
+                const SizedBox(
+                  height: 12,
+                  width: 12,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ],
+            ],
+          ),
+          if (review.review.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(review.review),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewEditorResult {
+  const _ReviewEditorResult({
+    required this.rating,
+    required this.review,
+  });
+
+  final int rating;
+  final String review;
+}
+
 class _BillDetailsCard extends StatelessWidget {
   const _BillDetailsCard({required this.summary});
 
@@ -755,10 +1196,11 @@ class _BillDetailsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CartPriceDetailWidget(
+      showDistance: false,
       summary: CartPriceSummaryModel(
         subtotal: double.tryParse(summary.subtotal) ?? 0,
-        distanceKm: 0,
-        distanceLabel: '',
+        // distanceKm: 0,
+        // distanceLabel: '',
         deliveryCharge: double.tryParse(summary.deliveryCharge) ?? 0,
         platformFee: double.tryParse(summary.platformFee) ?? 0,
         carryBagFee: double.tryParse(summary.carryBagFee) ?? 0,
@@ -832,7 +1274,7 @@ class _OrderMetaCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text('Status: ${order.orderStatus}'),
-          Text('Order ID: ${order.orderId}'),
+          // Text('Order ID: ${order.orderId}'),
           if (order.paymentMethod.trim().isNotEmpty)
             Text('Payment method: ${order.paymentMethod}'),
         ],

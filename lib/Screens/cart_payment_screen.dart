@@ -523,7 +523,7 @@ class _PaymentModeCard extends StatelessWidget {
             value: _PaymentMode.razorpay,
             groupValue: value,
             onChanged: onChanged,
-            title: const Text('Razorpay'),
+            title: const Text('Online Payment'),
             subtitle: const Text('Pay using card, UPI, or wallet'),
           ),
           RadioListTile<_PaymentMode>(

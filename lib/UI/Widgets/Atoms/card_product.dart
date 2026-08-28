@@ -47,108 +47,122 @@ class ProductCard extends StatelessWidget {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.start,
           children: [
             AspectRatio(
-              aspectRatio: compact ? 1 : kLaravelProductImageAspectRatio,
-              child: _ProductCardImage(imageUrl: product.imageUrl),
-            ),
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: compact ? 6.0 : 8.0,
-                vertical: compact ? 2.0 : 6.0,
+              aspectRatio: compact ? 1.05 : kLaravelProductImageAspectRatio,
+              child: ClipRRect(
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(compact ? 8.0 : 10.0),
+                ),
+                child: _ProductCardImage(imageUrl: product.imageUrl),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    product.productName,
-                    maxLines: compact ? 2 : 1,
-                    softWrap: true,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: compact ? 11.0 : 15,
-                    ),
-                  ),
-                  if (!compact && showSize && product.size.isNotEmpty) ...[
-                    const SizedBox(height: 2),
+            ),
+            SizedBox(height: compact ? 4.0 : 6.0),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  compact ? 5.0 : 8.0,
+                  compact ? 0.0 : 4.0,
+                  compact ? 5.0 : 8.0,
+                  compact ? 4.0 : 8.0,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.max,
+                  children: [
                     Text(
-                      product.size,
+                      product.productName,
                       maxLines: 1,
+                      softWrap: false,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.displaySmall,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: compact ? 11.0 : 15,
+                      ),
                     ),
-                  ],
-                  const SizedBox(height: 2),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Wrap(
-                          spacing: 4,
-                          runSpacing: 1,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              product.sellingPrice.isEmpty
-                                  ? 'Price unavailable'
-                                  : '\u20B9${product.sellingPrice}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: compact ? 10.0 : 14,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            if (product.mrp.isNotEmpty &&
-                                product.mrp != product.sellingPrice)
+                    if (!compact && showSize && product.size.isNotEmpty) ...[
+                      const SizedBox(height: 1),
+                      Text(
+                        product.size,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.displaySmall,
+                      ),
+                    ],
+                    const SizedBox(height: 1),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Wrap(
+                            spacing: 4,
+                            runSpacing: 1,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
                               Text(
-                                '\u20B9${product.mrp}',
+                                product.sellingPrice.isEmpty
+                                    ? 'Price unavailable'
+                                    : '\u20B9${product.sellingPrice}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: compact ? 9.0 : 11,
-                                  color: Colors.grey.shade600,
-                                  decoration: TextDecoration.lineThrough,
+                                  fontSize: compact ? 10.0 : 14,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                          ],
-                        ),
-                      ),
-                      if (discountText != null) ...[
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            discountText,
-                            softWrap: true,
-                            maxLines: compact ? 2 : 1,
-                            textAlign: TextAlign.right,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: compact ? 9.0 : 10.0,
-                              color: Colors.green,
-                              fontWeight: FontWeight.w600,
-                            ),
+                              if (product.mrp.isNotEmpty &&
+                                  product.mrp != product.sellingPrice)
+                                Text(
+                                  '\u20B9${product.mrp}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: compact ? 9.0 : 11,
+                                    color: Colors.grey.shade600,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
+                        if (discountText != null) ...[
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              discountText,
+                              softWrap: true,
+                              maxLines: compact ? 2 : 1,
+                              textAlign: TextAlign.right,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: compact ? 9.0 : 10.0,
+                                color: Colors.green,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: buildAddToCartButton(
-                      productId: product.detailProductId,
-                      productName: product.productName,
-                      price: product.sellingPrice,
-                      imageUrl: product.imageUrl,
-                      stock: product.stock,
-                      size: showSize ? product.size : null,
-                      compact: compact,
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: EdgeInsets.only(top: compact ? 0.0 : 2.0),
+                        child: buildAddToCartButton(
+                          productId: product.detailProductId,
+                          productName: product.productName,
+                          price: product.sellingPrice,
+                          imageUrl: product.imageUrl,
+                          stock: product.stock,
+                          size: showSize ? product.size : null,
+                          compact: compact,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -190,25 +204,29 @@ class _ProductCardImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = imageUrl;
     if (url == null || url.isEmpty) {
-      return const Icon(
-        Icons.image_not_supported_outlined,
-        color: Colors.grey,
-        size: 32,
+      return const Center(
+        child: Icon(
+          Icons.image_not_supported_outlined,
+          color: Colors.grey,
+          size: 32,
+        ),
       );
     }
 
     return Image.network(
-      url,
-      width: double.infinity,
-      height: double.infinity,
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) {
-        return const Icon(
-          Icons.image_not_supported_outlined,
-          color: Colors.grey,
-          size: 32,
-        );
-      },
-    );
+        url,
+        width: double.infinity,
+        height: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return const Center(
+            child: Icon(
+              Icons.image_not_supported_outlined,
+              color: Colors.grey,
+              size: 32,
+            ),
+          );
+        },
+      );
   }
 }

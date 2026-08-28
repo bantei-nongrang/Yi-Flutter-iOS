@@ -82,7 +82,10 @@ class CartSummaryItemModel {
             json['unitPrice'],
       ),
       mrp: _parseDouble(
-        json['mrp'] ?? json['regular_price'] ?? json['price_mrp'] ?? json['market_price'],
+        json['mrp'] ??
+            json['regular_price'] ??
+            json['price_mrp'] ??
+            json['market_price'],
       ),
       totalPrice: _parseDouble(
         json['total_price'] ?? json['line_total'] ?? json['totalPrice'],
@@ -98,7 +101,7 @@ class CartSummaryItemModel {
 class CartPriceSummaryModel {
   const CartPriceSummaryModel({
     required this.subtotal,
-    required this.distanceKm,
+    this.distanceKm = 0,
     this.distanceLabel = '',
     required this.deliveryCharge,
     required this.platformFee,
@@ -216,10 +219,16 @@ String _readSizeLabel(Map<dynamic, dynamic> json) {
 
   final unitValue = _readScalarLabel(json['unit_value']);
   final unit = _readScalarLabel(json['unit']);
-  final combinedUnit = [unitValue, unit].where((part) => part.isNotEmpty).join(' ');
+  final combinedUnit =
+      [unitValue, unit].where((part) => part.isNotEmpty).join(' ');
   if (combinedUnit.isNotEmpty) return combinedUnit;
 
-  for (final nestedKey in const ['product', 'variant', 'fashion_variant', 'other_variant']) {
+  for (final nestedKey in const [
+    'product',
+    'variant',
+    'fashion_variant',
+    'other_variant'
+  ]) {
     final nested = json[nestedKey];
     if (nested is Map) {
       final nestedSize = _readSizeLabel(Map<dynamic, dynamic>.from(nested));
@@ -249,7 +258,12 @@ String _readVariantLabel(Map<dynamic, dynamic> json) {
   final directSize = _readScalarLabel(json['size']);
   if (directSize.isNotEmpty) return directSize;
 
-  for (final nestedKey in const ['product', 'variant', 'fashion_variant', 'other_variant']) {
+  for (final nestedKey in const [
+    'product',
+    'variant',
+    'fashion_variant',
+    'other_variant'
+  ]) {
     final nested = json[nestedKey];
     if (nested is Map) {
       final nestedLabel = _readVariantLabel(Map<dynamic, dynamic>.from(nested));
@@ -271,7 +285,12 @@ String _readVariantName(Map<dynamic, dynamic> json) {
     if (value.isNotEmpty) return value;
   }
 
-  for (final nestedKey in const ['product', 'variant', 'fashion_variant', 'other_variant']) {
+  for (final nestedKey in const [
+    'product',
+    'variant',
+    'fashion_variant',
+    'other_variant'
+  ]) {
     final nested = json[nestedKey];
     if (nested is Map) {
       final nestedName = _readVariantName(Map<dynamic, dynamic>.from(nested));
@@ -352,7 +371,12 @@ String _readVariantType(Map<dynamic, dynamic> json) {
     }
   }
 
-  for (final nestedKey in const ['product', 'variant', 'fashion_variant', 'other_variant']) {
+  for (final nestedKey in const [
+    'product',
+    'variant',
+    'fashion_variant',
+    'other_variant'
+  ]) {
     final nested = json[nestedKey];
     if (nested is Map) {
       final nestedMap = Map<dynamic, dynamic>.from(nested);
@@ -375,7 +399,11 @@ int? _readVariantId(Map<dynamic, dynamic> json) {
     if (parsed != null && parsed > 0) return parsed;
   }
 
-  for (final nestedKey in const ['fashion_variant', 'other_variant', 'variant']) {
+  for (final nestedKey in const [
+    'fashion_variant',
+    'other_variant',
+    'variant'
+  ]) {
     final nested = json[nestedKey];
     if (nested is Map) {
       final nestedId = _readVariantId(Map<dynamic, dynamic>.from(nested));

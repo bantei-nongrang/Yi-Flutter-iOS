@@ -299,6 +299,7 @@ class ProductDetailImageModel {
 class ProductReviewModel {
   const ProductReviewModel({
     required this.id,
+    required this.userId,
     required this.customerName,
     required this.rating,
     required this.review,
@@ -306,6 +307,7 @@ class ProductReviewModel {
   });
 
   final int id;
+  final int? userId;
   final String customerName;
   final double rating;
   final String review;
@@ -314,10 +316,23 @@ class ProductReviewModel {
   factory ProductReviewModel.fromJson(Map<dynamic, dynamic> json) {
     return ProductReviewModel(
       id: _readInt(json, const ['id']),
+      userId: _readOptionalInt(json, const ['user_id', 'userId']),
       customerName: json['customer_name']?.toString() ?? '',
       rating: double.tryParse(json['rating']?.toString() ?? '') ?? 0,
       review: json['review']?.toString() ?? '',
       createdAt: json['created_at']?.toString() ?? '',
     );
   }
+}
+
+int? _readOptionalInt(Map<dynamic, dynamic> json, List<String> keys) {
+  for (final key in keys) {
+    final value = json[key];
+    if (value == null) continue;
+
+    final parsed = int.tryParse(value.toString());
+    if (parsed != null) return parsed;
+  }
+
+  return null;
 }

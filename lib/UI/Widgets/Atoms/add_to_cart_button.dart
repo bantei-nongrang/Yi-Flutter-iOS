@@ -311,8 +311,8 @@ class _AddButton extends StatelessWidget {
       onTap: enabled ? onPressed : null,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        width: isOutOfStock ? (compact ? 76 : 92) : (compact ? 44 : 52),
-        height: compact ? 24 : 28,
+        width: isOutOfStock ? (compact ? 82 : 92) : (compact ? 54 : 52),
+        height: compact ? 28 : 28,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: isOutOfStock ? Colors.grey : Colors.transparent,
@@ -326,7 +326,7 @@ class _AddButton extends StatelessWidget {
           isOutOfStock ? 'Out of stock' : 'Add',
           maxLines: 1,
           style: TextStyle(
-            fontSize: compact ? 11.5 : 14,
+            fontSize: compact ? 12.5 : 14,
             fontWeight: FontWeight.w600,
             color: isOutOfStock ? Colors.white : Colors.black,
           ),
@@ -357,8 +357,8 @@ class _QuantityStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: compact ? 74 : 88,
-      height: compact ? 24 : 28,
+      width: compact ? 80 : 88,
+      height: compact ? 28 : 28,
       decoration: BoxDecoration(
         color: AppColors.primaryGreenColor,
         borderRadius: BorderRadius.circular(8.0),
@@ -404,8 +404,8 @@ class _StepperActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: compact ? 20 : 24,
-      height: compact ? 24 : 28,
+      width: compact ? 22 : 24,
+      height: compact ? 28 : 28,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -413,7 +413,7 @@ class _StepperActionButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           child: Icon(
             icon,
-            size: compact ? 12 : 14,
+            size: compact ? 13 : 14,
             color: onPressed == null ? Colors.white54 : Colors.white,
           ),
         ),

@@ -95,7 +95,7 @@ class _ProductsGridState extends State<ProductsGrid> {
         final cardWidth =
             (screenWidth - horizontalPadding - horizontalPadding - gridSpacing) /
                 2;
-        const textSectionHeight = 96.0;
+        const textSectionHeight = 80.0;
         final imageHeight = productImageHeightForWidth(cardWidth);
         final childAspectRatio = cardWidth / (imageHeight + textSectionHeight);
 
