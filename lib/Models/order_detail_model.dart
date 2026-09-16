@@ -64,9 +64,14 @@ class OrderDetailModel {
 
 class OrderDetailProductModel {
   const OrderDetailProductModel({
+    required this.orderDetailId,
     required this.productId,
     required this.productName,
     required this.productImage,
+    required this.orderStatus,
+    required this.deliveredDate,
+    required this.deliveryTime,
+    required this.cancelReason,
     required this.quantity,
     required this.unitPrice,
     required this.totalPrice,
@@ -74,9 +79,14 @@ class OrderDetailProductModel {
     this.otherVariant,
   });
 
+  final int? orderDetailId;
   final int productId;
   final String productName;
   final String? productImage;
+  final String orderStatus;
+  final String? deliveredDate;
+  final String? deliveryTime;
+  final String? cancelReason;
   final int quantity;
   final String unitPrice;
   final String totalPrice;
@@ -85,9 +95,14 @@ class OrderDetailProductModel {
 
   factory OrderDetailProductModel.empty() {
     return const OrderDetailProductModel(
+      orderDetailId: null,
       productId: 0,
       productName: '',
       productImage: null,
+      orderStatus: '',
+      deliveredDate: null,
+      deliveryTime: null,
+      cancelReason: null,
       quantity: 0,
       unitPrice: '',
       totalPrice: '',
@@ -96,9 +111,21 @@ class OrderDetailProductModel {
 
   factory OrderDetailProductModel.fromJson(Map<dynamic, dynamic> json) {
     return OrderDetailProductModel(
+      orderDetailId: _parseNullableInt(
+        json['order_detail_id'] ??
+            json['orderDetailId'] ??
+            json['order_item_id'] ??
+            json['orderItemId'],
+      ),
       productId: _parseInt(json['product_id'] ?? json['id']),
       productName: json['product_name']?.toString() ?? '',
       productImage: json['product_image']?.toString(),
+      orderStatus: _extractOrderStatus(
+        json['order_status'] ?? json['orderStatus'] ?? json['status'],
+      ),
+      deliveredDate: json['delivered_date']?.toString(),
+      deliveryTime: json['delivery_time']?.toString(),
+      cancelReason: json['cancel_reason']?.toString(),
       quantity: _parseInt(json['quantity']),
       unitPrice: json['unit_price']?.toString() ?? '',
       totalPrice: json['total_price']?.toString() ?? '',
@@ -229,6 +256,12 @@ int _parseInt(dynamic value) {
   if (value is int) return value;
   if (value is double) return value.round();
   return int.tryParse(value?.toString() ?? '') ?? 0;
+}
+
+int? _parseNullableInt(dynamic value) {
+  if (value is int) return value;
+  if (value is double) return value.round();
+  return int.tryParse(value?.toString() ?? '');
 }
 
 String _extractOrderStatus(dynamic value) {

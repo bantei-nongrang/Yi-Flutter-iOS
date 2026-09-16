@@ -41,7 +41,14 @@ class UserAddress {
         json['id'] ?? json['address_book_id'] ?? json['addressBookId'],
       ),
       fullName: _readString(json, ['full_name', 'fullName', 'name']),
-      phoneNumber: _readString(json, ['phone_number', 'phoneNumber', 'phone']),
+      phoneNumber: _readString(json, [
+        'phone_number',
+        'phoneNumber',
+        'mobile_number',
+        'mobileNumber',
+        'phone',
+        'mobile',
+      ]),
       houseFlatNo: _readString(json, ['house_flat_no', 'houseFlatNo', 'house']),
       addressLine1:
           _readString(json, ['address_line_1', 'addressLine1', 'address1']),

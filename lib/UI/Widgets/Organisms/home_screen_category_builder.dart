@@ -6,7 +6,15 @@ import 'package:yi_app/UI/Widgets/Atoms/category_widget.dart';
 class HomeScreenCateogoryWidget extends StatefulWidget {
   const HomeScreenCateogoryWidget({
     super.key,
+    this.maxItems,
+    this.onSeeAll,
+    this.showHeader = false,
   });
+
+  /// Limits the displayed categories (eight items equals two rows of four).
+  final int? maxItems;
+  final VoidCallback? onSeeAll;
+  final bool showHeader;
 
   @override
   State<HomeScreenCateogoryWidget> createState() =>
@@ -72,7 +80,14 @@ class _HomeScreenCateogoryWidgetState extends State<HomeScreenCateogoryWidget> {
           );
         }
 
-        return SliverPadding(
+        final maxItems = widget.maxItems;
+        final visibleCategories = maxItems == null
+            ? categories
+            : categories.take(maxItems).toList();
+        final hasMoreCategories =
+            maxItems != null && categories.length > maxItems;
+
+        final grid = SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           sliver: SliverGrid(
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -82,12 +97,41 @@ class _HomeScreenCateogoryWidgetState extends State<HomeScreenCateogoryWidget> {
               childAspectRatio: 0.65,
             ),
             delegate: SliverChildBuilderDelegate(
-              (BuildContext context, int index) {
-                return CategoryWidget(category: categories[index]);
-              },
-              childCount: categories.length,
+              (BuildContext context, int index) =>
+                  CategoryWidget(category: visibleCategories[index]),
+              childCount: visibleCategories.length,
             ),
           ),
+        );
+
+        if (!widget.showHeader) return grid;
+
+        return SliverMainAxisGroup(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                child: Row(
+                  children: [
+                    const Text(
+                      'Categories',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 25,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (hasMoreCategories)
+                      TextButton(
+                        onPressed: widget.onSeeAll,
+                        child: const Text('See all'),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            grid,
+          ],
         );
       },
     );

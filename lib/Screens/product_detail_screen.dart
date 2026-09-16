@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:yi_app/Models/product_detail_arguments.dart';
 import 'package:yi_app/Models/product_detail_model.dart';
 import 'package:yi_app/Models/wishlist_item_model.dart';
@@ -75,12 +76,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return _productDetail?.variants ?? const [];
   }
 
-  List<ProductDetailVariantModel> get _fashionVariants {
-    return _availableVariants
-        .where((variant) => variant.type == ProductDetailVariantType.fashion)
-        .toList(growable: false);
-  }
-
   @override
   void initState() {
     super.initState();
@@ -125,7 +120,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final profile = _currentUserProfile;
     if (profile == null) return '';
 
-    final rawName = profile['name'] ?? profile['full_name'] ?? profile['fullName'];
+    final rawName =
+        profile['name'] ?? profile['full_name'] ?? profile['fullName'];
     return rawName?.toString().trim() ?? '';
   }
 
@@ -155,8 +151,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       setState(() {
         _productDetail = detail;
         final variants = detail.variants;
-        if (variants.length == 1) {
-          _selectedVariantKey = variants.first.key;
+        final requestedVariantKey = _requestedVariantKey;
+        if (requestedVariantKey != null &&
+            detail.variantByKey(requestedVariantKey) != null) {
+          _selectedVariantKey = requestedVariantKey;
+        } else if (variants.isNotEmpty) {
+          _selectedVariantKey = detail.primaryVariant?.key ?? variants.first.key;
         }
 
         final sizes = _parseSizes(
@@ -173,6 +173,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
 
     return detail;
+  }
+
+  String? get _requestedVariantKey {
+    final id = arguments.variantId;
+    final type = arguments.variantType?.trim().toLowerCase();
+    if (id == null || id <= 0 || (type != 'fashion' && type != 'other')) {
+      return null;
+    }
+    return '$type:$id';
   }
 
   WishlistItemModel? _findCurrentWishlistItem(List<WishlistItemModel> items) {
@@ -332,6 +341,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   Future<void> _toggleWishlist() {
     return _isWishlisted ? _removeFromWishlist() : _addToWishlist();
+  }
+
+  void _shareProduct() {
+    final productName = _currentProductName.trim();
+    final productLabel = productName.isEmpty ? 'this product' : productName;
+    final price = _currentPrice.trim();
+    final productLink = Uri(
+      scheme: 'yi',
+      host: 'product',
+      path: '/detail',
+      queryParameters: {
+        'productId': arguments.productId.toString(),
+      },
+    ).toString();
+    final message = price.isEmpty
+        ? 'Check out $productLabel on Yi app:\n$productLink'
+        : 'Check out $productLabel for $price on Yi app:\n$productLink';
+
+    Share.share(
+      message,
+      subject: productName.isEmpty ? 'Yi product' : productName,
+    );
   }
 
   Future<void> _editReview(ProductReviewModel review) async {
@@ -542,12 +573,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final productName = _currentProductName;
     if (productName.isEmpty) return;
 
-    final fashionVariants = _fashionVariants;
-    final selectedVariant =
-        fashionVariants.length > 1 ? _selectedVariant : _displayVariant;
-    if (fashionVariants.length > 1 && selectedVariant == null) {
+    final selectedVariant = _displayVariant;
+    if (_availableVariants.length > 1 && _selectedVariant == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select an option')),
+        const SnackBar(content: Text('Please select a variant')),
       );
       return;
     }
@@ -642,9 +671,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final selectedVariant =
-        _fashionVariants.length > 1 ? _selectedVariant : _displayVariant;
-    final hasVariantSelectionRequired = _fashionVariants.length > 1;
+    final selectedVariant = _displayVariant;
+    final hasVariantSelectionRequired = _availableVariants.length > 1;
     final hasFallbackSizeSelectionRequired = _availableVariants.isEmpty &&
         arguments.showSize &&
         _availableSizes.isNotEmpty;
@@ -747,6 +775,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               });
             },
             fashionVariants: detail?.fashionVariants ?? const [],
+            fashionOptions: detail?.fashionOptions ?? const [],
+            otherVariants: detail?.otherVariants ?? const [],
             showSize: arguments.showSize && (detail?.variants.isEmpty ?? true),
             availableSizes: _availableSizes,
             selectedSize: _selectedFallbackSize,
@@ -759,6 +789,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             isAddingToWishlist: _isAddingToWishlist,
             isWishlisted: _isWishlisted,
             onToggleWishlist: _toggleWishlist,
+            onShareProduct: _shareProduct,
             isMyReview: _isMyReview,
             onEditReview: _editReview,
             onDeleteReview: _deleteReview,
@@ -779,6 +810,8 @@ class _ProductDetailBody extends StatelessWidget {
     required this.selectedVariantKey,
     required this.onVariantSelected,
     required this.fashionVariants,
+    required this.fashionOptions,
+    required this.otherVariants,
     required this.showSize,
     required this.availableSizes,
     required this.selectedSize,
@@ -787,6 +820,7 @@ class _ProductDetailBody extends StatelessWidget {
     required this.isAddingToWishlist,
     required this.isWishlisted,
     required this.onToggleWishlist,
+    required this.onShareProduct,
     required this.isMyReview,
     required this.onEditReview,
     required this.onDeleteReview,
@@ -800,6 +834,8 @@ class _ProductDetailBody extends StatelessWidget {
   final String? selectedVariantKey;
   final ValueChanged<ProductDetailVariantModel> onVariantSelected;
   final List<ProductDetailVariantModel> fashionVariants;
+  final List<ProductFashionOptionModel> fashionOptions;
+  final List<ProductDetailVariantModel> otherVariants;
   final bool showSize;
   final List<String> availableSizes;
   final String? selectedSize;
@@ -808,6 +844,7 @@ class _ProductDetailBody extends StatelessWidget {
   final bool isAddingToWishlist;
   final bool isWishlisted;
   final Future<void> Function() onToggleWishlist;
+  final VoidCallback onShareProduct;
   final bool Function(ProductReviewModel review) isMyReview;
   final Future<void> Function(ProductReviewModel review) onEditReview;
   final Future<void> Function(ProductReviewModel review) onDeleteReview;
@@ -817,26 +854,30 @@ class _ProductDetailBody extends StatelessWidget {
     final explicitSelectedVariant = detail?.variantByKey(selectedVariantKey);
     final displayVariant = explicitSelectedVariant ?? detail?.primaryVariant;
     final productName = detail?.productName ?? fallbackName ?? '';
-    final isFashionVariant =
-        displayVariant?.type == ProductDetailVariantType.fashion;
+    final productTitle = _productTitleWithVariant(productName, displayVariant);
     final price = displayVariant?.sellingPrice ??
         detail?.sellingPrice ??
         fallbackPrice ??
         '';
-    final variantLabel = isFashionVariant
-        ? ''
-        : displayVariant?.variantName.trim() ?? '';
     final mrp = displayVariant?.mrp ?? '';
     final discountPercentage =
         displayVariant?.discountPercentage ?? detail?.discountPercentage ?? '';
-    final images = detail?.images ?? const <ProductDetailImageModel>[];
+    final images = detail?.imagesForVariant(displayVariant) ??
+        const <ProductDetailImageModel>[];
     final description = detail?.productDescription ?? '';
+    final size = _displaySize(
+      displayVariant: displayVariant,
+      detail: detail,
+      selectedSize: selectedSize,
+    );
     final manufactureDate = detail?.manufactureDate ?? '';
     final expiryDate = detail?.expiryDate ?? '';
     final averageRating = detail?.averageRating ?? 0;
     final ratingCount = detail?.ratingCount ?? 0;
     final reviews = detail?.reviews ?? const <ProductReviewModel>[];
-    final stock = fashionVariants.length > 1 && explicitSelectedVariant == null
+    final hasMultipleVariants =
+        fashionVariants.length + otherVariants.length > 1;
+    final stock = hasMultipleVariants && explicitSelectedVariant == null
         ? null
         : displayVariant?.stock ?? detail?.stock ?? fallbackStock;
 
@@ -854,39 +895,74 @@ class _ProductDetailBody extends StatelessWidget {
                 child: Stack(
                   alignment: Alignment.topCenter,
                   children: [
-                    Center(
+                    Positioned.fill(
                       child: _ProductImageGallery(
+                        key: ValueKey(displayVariant?.key ?? 'product'),
                         images: images,
                         fallbackImageUrl: fallbackImageUrl,
                       ),
                     ),
                     Positioned(
-                      top: 0,
-                      right: 0,
-                      child: Material(
-                        color: Colors.white,
-                        shape: const CircleBorder(),
-                        elevation: 2,
-                        child: IconButton(
-                          onPressed:
-                              isAddingToWishlist ? null : onToggleWishlist,
-                          icon: isAddingToWishlist
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Icon(
-                                  isWishlisted
-                                      ? Icons.favorite
-                                      : Icons.favorite_border,
-                                  color: isWishlisted
-                                      ? AppColors.redAccentColor
-                                      : Colors.black87,
-                                ),
-                        ),
+                      top: 10,
+                      right: 10,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Material(
+                            color: Colors.white,
+                            shape: const CircleBorder(),
+                            elevation: 2,
+                            child: IconButton(
+                              tooltip: 'Share product',
+                              onPressed: onShareProduct,
+                              iconSize: 18,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints.tightFor(
+                                height: 36,
+                                width: 36,
+                              ),
+                              icon: const Icon(
+                                Icons.share_outlined,
+                                color: Colors.black87,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Material(
+                            color: Colors.white,
+                            shape: const CircleBorder(),
+                            elevation: 2,
+                            child: IconButton(
+                              tooltip: isWishlisted
+                                  ? 'Remove from wishlist'
+                                  : 'Add to wishlist',
+                              onPressed:
+                                  isAddingToWishlist ? null : onToggleWishlist,
+                              iconSize: 18,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints.tightFor(
+                                height: 36,
+                                width: 36,
+                              ),
+                              icon: isAddingToWishlist
+                                  ? const SizedBox(
+                                      height: 16,
+                                      width: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : Icon(
+                                      isWishlisted
+                                          ? Icons.favorite
+                                          : Icons.favorite_border,
+                                      color: isWishlisted
+                                          ? AppColors.redAccentColor
+                                          : Colors.black87,
+                                    ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     if (isLoading)
@@ -903,20 +979,8 @@ class _ProductDetailBody extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 20),
-              Text.rich(
-                TextSpan(
-                  text: productName.isEmpty ? 'Product' : productName,
-                  children: [
-                    if (variantLabel.isNotEmpty)
-                      TextSpan(
-                        text: ' $variantLabel',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: Colors.black87,
-                        ),
-                      ),
-                  ],
-                ),
+              Text(
+                productTitle.isEmpty ? 'Product' : productTitle,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -1007,8 +1071,16 @@ class _ProductDetailBody extends StatelessWidget {
                 const SizedBox(height: 12),
               ],
               if (fashionVariants.isNotEmpty)
-                _VariantSelector(
+                _FashionVariantSelector(
                   variants: fashionVariants,
+                  options: fashionOptions,
+                  selectedVariantKey: selectedVariantKey,
+                  onVariantSelected: onVariantSelected,
+                )
+              else if (otherVariants.isNotEmpty)
+                _VariantSelector(
+                  title: 'Select variant',
+                  variants: otherVariants,
                   selectedVariantKey: selectedVariantKey,
                   onVariantSelected: onVariantSelected,
                 )
@@ -1055,12 +1127,19 @@ class _ProductDetailBody extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              Text(
-                description.isEmpty ? 'Description unavailable' : description,
-                style: const TextStyle(
-                  height: 1.4,
-                  color: Colors.black87,
+              if (size.isNotEmpty) ...[
+                Text(
+                  'Size: $size',
+                  style: const TextStyle(
+                    height: 1.4,
+                    color: Colors.black87,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
+                const SizedBox(height: 8),
+              ],
+              _ProductDescriptionCard(
+                description: description,
               ),
               const SizedBox(height: 20),
               if (reviews.isNotEmpty) ...[
@@ -1098,28 +1177,413 @@ class _ProductDetailBody extends StatelessWidget {
   }
 }
 
+class _ProductDescriptionCard extends StatefulWidget {
+  const _ProductDescriptionCard({required this.description});
+
+  final String description;
+
+  @override
+  State<_ProductDescriptionCard> createState() =>
+      _ProductDescriptionCardState();
+}
+
+class _ProductDescriptionCardState extends State<_ProductDescriptionCard>
+    with SingleTickerProviderStateMixin {
+  static const int _collapsedLines = 4;
+
+  bool _isExpanded = false;
+
+  @override
+  void didUpdateWidget(covariant _ProductDescriptionCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.description != widget.description) {
+      _isExpanded = false;
+    }
+  }
+
+  bool _exceedsCollapsedLines({
+    required BuildContext context,
+    required BoxConstraints constraints,
+    required String text,
+    required TextStyle style,
+  }) {
+    if (text.isEmpty || constraints.maxWidth <= 0) return false;
+
+    final textPainter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: _collapsedLines,
+      textDirection: Directionality.of(context),
+    )..layout(maxWidth: constraints.maxWidth);
+
+    return textPainter.didExceedMaxLines;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = widget.description.trim();
+    final displayText = text.isEmpty ? 'Description unavailable' : text;
+    final textStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
+          height: 1.45,
+          color: Colors.black87,
+        ) ??
+        const TextStyle(
+          height: 1.45,
+          color: Colors.black87,
+        );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final hasToggle = _exceedsCollapsedLines(
+            context: context,
+            constraints: constraints,
+            text: displayText,
+            style: textStyle,
+          );
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AnimatedSize(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: Text(
+                  displayText,
+                  maxLines: hasToggle && !_isExpanded ? _collapsedLines : null,
+                  overflow: hasToggle && !_isExpanded
+                      ? TextOverflow.ellipsis
+                      : TextOverflow.visible,
+                  style: textStyle,
+                ),
+              ),
+              if (hasToggle) ...[
+                const SizedBox(height: 10),
+                InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: () {
+                    setState(() {
+                      _isExpanded = !_isExpanded;
+                    });
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text(
+                      _isExpanded
+                          ? 'View details less'
+                          : 'View details more',
+                      style: TextStyle(
+                        color: AppColors.primaryGreenColor,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _FashionVariantSelector extends StatelessWidget {
+  const _FashionVariantSelector({
+    required this.variants,
+    required this.options,
+    required this.selectedVariantKey,
+    required this.onVariantSelected,
+  });
+
+  final List<ProductDetailVariantModel> variants;
+  final List<ProductFashionOptionModel> options;
+  final String? selectedVariantKey;
+  final ValueChanged<ProductDetailVariantModel> onVariantSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    ProductDetailVariantModel? selected;
+    for (final variant in variants) {
+      if (variant.key == selectedVariantKey) {
+        selected = variant;
+        break;
+      }
+    }
+    selected ??= variants.isEmpty ? null : variants.first;
+
+    if (options.isNotEmpty) {
+      ProductFashionOptionModel? selectedOption;
+      for (final option in options) {
+        if (option.sizes.any((size) => size.fashionVariantId == selected?.id)) {
+          selectedOption = option;
+          break;
+        }
+      }
+      selectedOption ??= options.first;
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Colour',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 16,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final option in options)
+                ChoiceChip(
+                  label: Text(option.colour),
+                  selected: _sameOption(selectedOption.colour, option.colour),
+                  selectedColor: AppColors.primaryGreenColor.withOpacity(0.15),
+                  labelStyle: TextStyle(
+                    color: _sameOption(selectedOption.colour, option.colour)
+                        ? AppColors.primaryGreenColor
+                        : Colors.black87,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  side: BorderSide(
+                    color: _sameOption(selectedOption.colour, option.colour)
+                        ? AppColors.primaryGreenColor
+                        : Colors.grey.shade300,
+                  ),
+                  onSelected: (_) {
+                    final match = _variantById(
+                      option.sizes.first.fashionVariantId,
+                    );
+                    if (match != null) onVariantSelected(match);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Size',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 16,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final sizeOption in selectedOption.sizes)
+                ChoiceChip(
+                  label: Text(sizeOption.size),
+                  selected: selected?.id == sizeOption.fashionVariantId,
+                  selectedColor: AppColors.primaryGreenColor.withOpacity(0.15),
+                  labelStyle: TextStyle(
+                    color: selected?.id == sizeOption.fashionVariantId
+                        ? AppColors.primaryGreenColor
+                        : Colors.black87,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  side: BorderSide(
+                    color: selected?.id == sizeOption.fashionVariantId
+                        ? AppColors.primaryGreenColor
+                        : Colors.grey.shade300,
+                  ),
+                  onSelected: (_) {
+                    final match = _variantById(sizeOption.fashionVariantId);
+                    if (match != null) onVariantSelected(match);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+      );
+    }
+
+    final colors = _uniqueValues(variants.map((variant) => variant.color));
+    final sizesForColor = variants
+        .where((variant) =>
+            colors.length <= 1 ||
+            _sameOption(variant.color, selected?.color ?? ''))
+        .map((variant) => variant.size);
+    final sizes = _uniqueValues(sizesForColor);
+
+    if (colors.length <= 1 && sizes.length <= 1) {
+      return _VariantSelector(
+        title: 'Select variant',
+        variants: variants,
+        selectedVariantKey: selectedVariantKey,
+        onVariantSelected: onVariantSelected,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (colors.length > 1) ...[
+          const Text(
+            'Select color',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 16,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final color in colors)
+                ChoiceChip(
+                  label: Text(color),
+                  selected: _sameOption(selected?.color ?? '', color),
+                  selectedColor: AppColors.primaryGreenColor.withOpacity(0.15),
+                  labelStyle: TextStyle(
+                    color: _sameOption(selected?.color ?? '', color)
+                        ? AppColors.primaryGreenColor
+                        : Colors.black87,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  side: BorderSide(
+                    color: _sameOption(selected?.color ?? '', color)
+                        ? AppColors.primaryGreenColor
+                        : Colors.grey.shade300,
+                  ),
+                  onSelected: (_) {
+                    final match = _matchVariant(
+                      color: color,
+                      size: selected?.size ?? '',
+                    );
+                    if (match != null) onVariantSelected(match);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (sizes.length > 1) ...[
+          const Text(
+            'Select size',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 16,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final size in sizes)
+                ChoiceChip(
+                  label: Text(size),
+                  selected: _sameOption(selected?.size ?? '', size),
+                  selectedColor: AppColors.primaryGreenColor.withOpacity(0.15),
+                  labelStyle: TextStyle(
+                    color: _sameOption(selected?.size ?? '', size)
+                        ? AppColors.primaryGreenColor
+                        : Colors.black87,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  side: BorderSide(
+                    color: _sameOption(selected?.size ?? '', size)
+                        ? AppColors.primaryGreenColor
+                        : Colors.grey.shade300,
+                  ),
+                  onSelected: (_) {
+                    final match = _matchVariant(
+                      color: selected?.color ?? '',
+                      size: size,
+                    );
+                    if (match != null) onVariantSelected(match);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+
+  ProductDetailVariantModel? _matchVariant({
+    required String color,
+    required String size,
+  }) {
+    for (final variant in variants) {
+      final colorMatches =
+          color.trim().isEmpty || _sameOption(variant.color, color);
+      final sizeMatches = size.trim().isEmpty || _sameOption(variant.size, size);
+      if (colorMatches && sizeMatches) return variant;
+    }
+
+    for (final variant in variants) {
+      if (color.trim().isEmpty || _sameOption(variant.color, color)) {
+        return variant;
+      }
+    }
+
+    return variants.isEmpty ? null : variants.first;
+  }
+
+  ProductDetailVariantModel? _variantById(int id) {
+    for (final variant in variants) {
+      if (variant.id == id) return variant;
+    }
+
+    return null;
+  }
+}
+
+List<String> _uniqueValues(Iterable<String> values) {
+  final unique = <String>[];
+  final seen = <String>{};
+
+  for (final value in values) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) continue;
+    if (seen.add(trimmed.toLowerCase())) {
+      unique.add(trimmed);
+    }
+  }
+
+  return unique;
+}
+
+bool _sameOption(String left, String right) {
+  return left.trim().toLowerCase() == right.trim().toLowerCase();
+}
+
 class _VariantSelector extends StatelessWidget {
   const _VariantSelector({
+    required this.title,
     required this.variants,
     required this.selectedVariantKey,
     required this.onVariantSelected,
   });
 
+  final String title;
   final List<ProductDetailVariantModel> variants;
   final String? selectedVariantKey;
   final ValueChanged<ProductDetailVariantModel> onVariantSelected;
 
   @override
   Widget build(BuildContext context) {
-    final hasFashionVariant = variants.any(
-      (variant) => variant.type == ProductDetailVariantType.fashion,
-    );
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          hasFashionVariant ? 'Select size' : 'Select option',
+          title,
           style: const TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 16,
@@ -1212,6 +1676,7 @@ class _SizeSelector extends StatelessWidget {
 
 class _ProductImageGallery extends StatefulWidget {
   const _ProductImageGallery({
+    super.key,
     required this.images,
     required this.fallbackImageUrl,
   });
@@ -1263,21 +1728,45 @@ class _ProductImageGalleryState extends State<_ProductImageGallery> {
     return Column(
       children: [
         Expanded(
-          child: PageView.builder(
-            controller: _pageController,
-            itemCount: imageUrls.length,
-            onPageChanged: (index) {
-              setState(() {
-                _selectedIndex = index;
-              });
-            },
-            itemBuilder: (context, index) {
-              return _ProductDetailImage(imageUrl: imageUrls[index]);
-            },
+          child: Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade50,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.grey.shade200),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.06),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(15),
+              child: PageView.builder(
+                controller: _pageController,
+                itemCount: imageUrls.length,
+                onPageChanged: (index) {
+                  setState(() {
+                    _selectedIndex = index;
+                  });
+                },
+                itemBuilder: (context, index) {
+                  return AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    child: _ProductDetailImage(
+                      key: ValueKey(imageUrls[index]),
+                      imageUrl: imageUrls[index],
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
         ),
         if (imageUrls.length > 1) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: List.generate(
@@ -1290,15 +1779,16 @@ class _ProductImageGalleryState extends State<_ProductImageGallery> {
                     curve: Curves.easeOut,
                   );
                 },
-                child: Container(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
                   height: 7,
-                  width: 7,
+                  width: index == _selectedIndex ? 20 : 7,
                   margin: const EdgeInsets.symmetric(horizontal: 3),
                   decoration: BoxDecoration(
                     color: index == _selectedIndex
                         ? AppColors.primaryGreenColor
                         : Colors.grey.shade300,
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
               ),
@@ -1311,26 +1801,52 @@ class _ProductImageGalleryState extends State<_ProductImageGallery> {
 }
 
 class _ProductDetailImage extends StatelessWidget {
-  const _ProductDetailImage({required this.imageUrl});
+  const _ProductDetailImage({
+    super.key,
+    required this.imageUrl,
+  });
 
   final String imageUrl;
 
   @override
   Widget build(BuildContext context) {
-    return Image.network(
-      imageUrl,
-      width: double.infinity,
-      height: double.infinity,
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) {
-        return const Center(
-          child: Icon(
-            Icons.image_not_supported_outlined,
-            color: Colors.grey,
-            size: 54,
-          ),
-        );
-      },
+    return ColoredBox(
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Image.network(
+          imageUrl,
+          width: double.infinity,
+          height: double.infinity,
+          fit: BoxFit.contain,
+          loadingBuilder: (context, child, loadingProgress) {
+            if (loadingProgress == null) return child;
+
+            return Center(
+              child: SizedBox(
+                height: 26,
+                width: 26,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  value: loadingProgress.expectedTotalBytes == null
+                      ? null
+                      : loadingProgress.cumulativeBytesLoaded /
+                          loadingProgress.expectedTotalBytes!,
+                ),
+              ),
+            );
+          },
+          errorBuilder: (context, error, stackTrace) {
+            return const Center(
+              child: Icon(
+                Icons.image_not_supported_outlined,
+                color: Colors.grey,
+                size: 54,
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -1455,4 +1971,32 @@ List<String> _parseSizes(String? rawSize) {
       .toList();
 
   return values.isEmpty ? [size] : values;
+}
+
+String _productTitleWithVariant(
+  String productName,
+  ProductDetailVariantModel? variant,
+) {
+  final name = productName.trim();
+  final variantLabel = variant?.label.trim() ?? '';
+  if (variantLabel.isEmpty || variantLabel == 'Default') return name;
+  if (name.toLowerCase().contains('(${variantLabel.toLowerCase()})')) {
+    return name;
+  }
+
+  return name.isEmpty ? variantLabel : '$name ($variantLabel)';
+}
+
+String _displaySize({
+  required ProductDetailVariantModel? displayVariant,
+  required ProductDetailModel? detail,
+  required String? selectedSize,
+}) {
+  final variantSize = displayVariant?.size.trim() ?? '';
+  if (variantSize.isNotEmpty) return variantSize;
+
+  final selected = selectedSize?.trim() ?? '';
+  if (selected.isNotEmpty) return selected;
+
+  return detail?.size.trim() ?? '';
 }

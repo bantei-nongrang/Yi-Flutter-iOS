@@ -1,23 +1,56 @@
+import 'package:yi_app/Models/user_address.dart';
+import 'package:yi_app/Utils/laravel_image_url.dart';
+
 class CartSummaryModel {
   const CartSummaryModel({
     required this.items,
-    required this.summary,
+    this.summary,
+    this.deliveryAddress,
+    this.message,
+    this.emptyLogoUrl,
   });
 
   final List<CartSummaryItemModel> items;
-  final CartPriceSummaryModel summary;
+  final CartPriceSummaryModel? summary;
+  final UserAddress? deliveryAddress;
+  final String? message;
+  final String? emptyLogoUrl;
 
   int get totalItems {
     return items.fold(0, (total, item) => total + item.quantity);
   }
 
+  double get itemsSubtotal {
+    return items.fold(0, (total, item) => total + item.totalSellingPrice);
+  }
+
+  bool get hasCharges => summary != null;
+
+  factory CartSummaryModel.emptyBasket({
+    String? message,
+    String? logoUrl,
+  }) {
+    return CartSummaryModel(
+      items: const [],
+      message: message,
+      emptyLogoUrl: resolveLaravelImageUrl(logoUrl),
+    );
+  }
+
   factory CartSummaryModel.fromJson(Map<dynamic, dynamic> json) {
     final rawItems = json['cart_items'] ?? json['items'] ?? json['data'];
+    final rawAddress = json['delivery_address'] ?? json['deliveryAddress'];
+    final rawSummary = json['summary'];
     return CartSummaryModel(
       items: CartSummaryItemModel.listFromJson(rawItems),
-      summary: CartPriceSummaryModel.fromJson(
-        json['summary'] is Map ? json['summary'] as Map : const {},
-      ),
+      summary: rawSummary is Map
+          ? CartPriceSummaryModel.fromJson(rawSummary)
+          : null,
+      deliveryAddress: rawAddress is Map
+          ? UserAddress.fromJson(Map<dynamic, dynamic>.from(rawAddress))
+          : null,
+      message: json['message']?.toString(),
+      emptyLogoUrl: resolveLaravelImageUrl(json['logo']),
     );
   }
 }
@@ -32,9 +65,13 @@ class CartSummaryItemModel {
     required this.variantLabel,
     required this.variantName,
     required this.variantType,
+    required this.color,
     required this.quantity,
     required this.unitPrice,
     required this.mrp,
+    required this.totalMrp,
+    required this.totalSellingPrice,
+    required this.discount,
     required this.totalPrice,
     this.stock,
     this.imageUrl,
@@ -49,9 +86,13 @@ class CartSummaryItemModel {
   final String variantLabel;
   final String variantName;
   final String variantType;
+  final String color;
   final int quantity;
   final double unitPrice;
   final double mrp;
+  final double totalMrp;
+  final double totalSellingPrice;
+  final double discount;
   final double totalPrice;
   final int? stock;
   final String? imageUrl;
@@ -64,6 +105,44 @@ class CartSummaryItemModel {
   }
 
   factory CartSummaryItemModel.fromJson(Map<dynamic, dynamic> json) {
+    final quantity = _parseQuantity(json);
+    final unitPrice = _parseDouble(
+      json['unit_price'] ??
+          json['price'] ??
+          json['selling_price'] ??
+          json['unitPrice'],
+    );
+    final mrp = _parseDouble(
+      json['mrp'] ??
+          json['regular_price'] ??
+          json['price_mrp'] ??
+          json['market_price'],
+    );
+    final lineTotal = _parseDouble(
+      json['line_total'] ??
+          json['total_selling_price'] ??
+          json['totalSellingPrice'] ??
+          json['total_price'] ??
+          json['totalPrice'],
+    );
+    var totalSellingPrice = _parseDouble(
+      json['total_selling_price'] ??
+          json['totalSellingPrice'] ??
+          json['line_total'] ??
+          json['total_price'],
+    );
+    if (totalSellingPrice <= 0) {
+      totalSellingPrice = lineTotal > 0 ? lineTotal : unitPrice * quantity;
+    }
+    var totalMrp = _parseDouble(json['total_mrp'] ?? json['totalMrp']);
+    if (totalMrp <= 0 && mrp > 0) {
+      totalMrp = mrp * quantity;
+    }
+    var discount = _parseDouble(json['discount']);
+    if (discount <= 0 && totalMrp > totalSellingPrice) {
+      discount = totalMrp - totalSellingPrice;
+    }
+
     return CartSummaryItemModel(
       cartItemId: _parseInt(json['cart_item_id']),
       productId: _parseInt(json['product_id']),
@@ -73,27 +152,19 @@ class CartSummaryItemModel {
       variantLabel: _readVariantLabel(json),
       variantName: _readVariantName(json),
       variantType: _readVariantType(json),
+      color: _readColorLabel(json),
       variantId: _readVariantId(json),
-      quantity: _parseQuantity(json),
-      unitPrice: _parseDouble(
-        json['unit_price'] ??
-            json['price'] ??
-            json['selling_price'] ??
-            json['unitPrice'],
-      ),
-      mrp: _parseDouble(
-        json['mrp'] ??
-            json['regular_price'] ??
-            json['price_mrp'] ??
-            json['market_price'],
-      ),
-      totalPrice: _parseDouble(
-        json['total_price'] ?? json['line_total'] ?? json['totalPrice'],
-      ),
+      quantity: quantity,
+      unitPrice: unitPrice,
+      mrp: mrp,
+      totalMrp: totalMrp,
+      totalSellingPrice: totalSellingPrice,
+      discount: discount,
+      totalPrice: lineTotal > 0 ? lineTotal : totalSellingPrice,
       stock: _parseIntNullable(
         json['stock'] ?? json['stock_quantity'] ?? json['available_stock'],
       ),
-      imageUrl: json['image_url']?.toString(),
+      imageUrl: resolveLaravelImageUrl(json['image_url'] ?? json['image']),
     );
   }
 }
@@ -101,6 +172,9 @@ class CartSummaryItemModel {
 class CartPriceSummaryModel {
   const CartPriceSummaryModel({
     required this.subtotal,
+    required this.totalMrp,
+    required this.totalSellingPrice,
+    required this.discount,
     this.distanceKm = 0,
     this.distanceLabel = '',
     required this.deliveryCharge,
@@ -111,6 +185,9 @@ class CartPriceSummaryModel {
   });
 
   final double subtotal;
+  final double totalMrp;
+  final double totalSellingPrice;
+  final double discount;
   final double distanceKm;
   final String distanceLabel;
   final double deliveryCharge;
@@ -122,8 +199,16 @@ class CartPriceSummaryModel {
   factory CartPriceSummaryModel.fromJson(Map<dynamic, dynamic> json) {
     final rawDistance = json['distance_km'];
     final rawDistanceLabel = json['distance_label'];
+    final totalSellingPrice = _parseDouble(
+      json['total_selling_price'] ?? json['totalSellingPrice'],
+    );
+    final subtotal = _parseDouble(json['subtotal']);
+    final grandTotal = _parseDouble(json['grand_total']);
     return CartPriceSummaryModel(
-      subtotal: _parseDouble(json['subtotal']),
+      subtotal: subtotal > 0 ? subtotal : totalSellingPrice,
+      totalMrp: _parseDouble(json['total_mrp'] ?? json['totalMrp']),
+      totalSellingPrice: totalSellingPrice,
+      discount: _parseDouble(json['discount']),
       distanceKm: _parseDistanceValue(rawDistance),
       distanceLabel: _readDistanceLabel(rawDistanceLabel) ??
           _readDistanceLabel(rawDistance) ??
@@ -132,7 +217,7 @@ class CartPriceSummaryModel {
       platformFee: _parseDouble(json['platform_fee']),
       carryBagFee: _parseDouble(json['carry_bag_fee']),
       lateNightCharge: _parseDouble(json['late_night_charge']),
-      grandTotal: _parseDouble(json['grand_total']),
+      grandTotal: grandTotal > 0 ? grandTotal : totalSellingPrice,
     );
   }
 }
@@ -203,10 +288,37 @@ String? _readDistanceLabel(dynamic value) {
       : '${parsed.toStringAsFixed(1)} KM';
 }
 
+String _readColorLabel(Map<dynamic, dynamic> json) {
+  const directKeys = [
+    'color',
+    'colour',
+    'variant_color',
+  ];
+
+  for (final key in directKeys) {
+    final value = _readScalarLabel(json[key]);
+    if (value.isNotEmpty) return value;
+  }
+
+  for (final nestedKey in const [
+    'product',
+    'variant',
+    'fashion_variant',
+    'other_variant',
+  ]) {
+    final nested = json[nestedKey];
+    if (nested is Map) {
+      final nestedColor = _readColorLabel(Map<dynamic, dynamic>.from(nested));
+      if (nestedColor.isNotEmpty) return nestedColor;
+    }
+  }
+
+  return '';
+}
+
 String _readSizeLabel(Map<dynamic, dynamic> json) {
   const directKeys = [
     'size',
-    'variant_name',
     'variant_size',
     'cart_size',
     'label',
@@ -240,6 +352,9 @@ String _readSizeLabel(Map<dynamic, dynamic> json) {
 }
 
 String _readVariantLabel(Map<dynamic, dynamic> json) {
+  final variantName = _readVariantName(json);
+  if (variantName.isNotEmpty) return variantName;
+
   final labelKeys = [
     'variant_label',
     'unit_label',
@@ -346,6 +461,12 @@ int _parseQuantity(Map<dynamic, dynamic> json) {
 }
 
 String _readVariantType(Map<dynamic, dynamic> json) {
+  final explicitType =
+      json['variant_type']?.toString().trim().toLowerCase() ?? '';
+  if (explicitType == 'fashion' || explicitType == 'other') {
+    return explicitType;
+  }
+
   const fashionKeys = [
     'fashion_variant',
     'fashion_variant_id',

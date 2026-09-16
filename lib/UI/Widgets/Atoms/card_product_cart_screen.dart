@@ -26,21 +26,36 @@ class CartProductCard extends StatelessWidget {
     final apiItem = summaryItem;
     final productName = apiItem?.productName ?? localItem?.productName ?? '';
     final variantName = apiItem?.variantName ?? '';
+    final variantType =
+        apiItem?.variantType.trim() ?? localItem?.variantType?.trim() ?? '';
+    final variantLabel = apiItem?.variantLabel.trim() ??
+        (variantType.trim().toLowerCase() == 'fashion'
+            ? ''
+            : localItem?.size?.trim() ?? '');
+    final size = apiItem?.size.trim() ?? localItem?.size?.trim() ?? '';
+    final color = apiItem?.color.trim() ?? '';
+    final linePrice = apiItem?.totalSellingPrice ?? apiItem?.totalPrice ?? 0;
     final priceText = apiItem != null
-        ? apiItem.totalPrice.toStringAsFixed(0)
+        ? linePrice.toStringAsFixed(0)
         : localItem?.lineTotal.toStringAsFixed(0) ?? localItem?.price ?? '';
-    final mrpValue = apiItem?.mrp ?? 0;
+    final mrpValue = apiItem?.totalMrp ?? 0;
     final quantity =
         apiItem != null ? apiItem.quantity : localItem?.quantity ?? 0;
     final imageUrl = apiItem?.imageUrl ?? localItem?.imageUrl;
     final stock = apiItem?.stock ?? localItem?.stock;
     final isOutOfStock = stock != null && stock <= 0;
     final productId = apiItem?.productId ?? localItem?.productId ?? 0;
-    final showVariantName = variantName.trim().isNotEmpty;
-    final showMrp = mrpValue > 0 && apiItem != null;
+    final attributeLines = _itemAttributes(
+      variantName: variantName,
+      variantLabel: variantLabel,
+      variantType: variantType,
+      size: size,
+      color: color,
+    );
+    final showMrp = apiItem != null && mrpValue > linePrice;
     final discountText = _discountText(
-      currentPrice: apiItem?.totalPrice,
-      mrp: apiItem != null ? apiItem.mrp * quantity : null,
+      currentPrice: apiItem != null ? linePrice : null,
+      mrp: apiItem?.totalMrp,
     );
 
     void openProductPage() {
@@ -54,7 +69,6 @@ class CartProductCard extends StatelessWidget {
           price: priceText.isNotEmpty ? priceText : null,
           imageUrl: imageUrl,
           stock: stock,
-          size: showVariantName ? variantName : null,
           showSize: (apiItem?.variantType ?? localItem?.variantType ?? '')
                   .trim()
                   .toLowerCase() ==
@@ -95,20 +109,25 @@ class CartProductCard extends StatelessWidget {
                         Text.rich(
                           TextSpan(
                             text: productName,
-                            children: [
-                              if (showVariantName)
-                                TextSpan(
-                                  text: ' $variantName',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                            ],
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
+                        if (attributeLines.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text.rich(
+                            TextSpan(
+                              children: _attributeTextSpans(attributeLines),
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey.shade700,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 2),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -234,6 +253,93 @@ class CartProductCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CartItemAttribute {
+  const _CartItemAttribute({
+    required this.label,
+    required this.value,
+  });
+
+  final String label;
+  final String value;
+}
+
+List<_CartItemAttribute> _itemAttributes({
+  required String variantName,
+  required String variantLabel,
+  required String variantType,
+  required String size,
+  required String color,
+}) {
+  final attributes = <_CartItemAttribute>[];
+  final seenValues = <String>{};
+  final normalizedVariantType = variantType.trim().toLowerCase();
+  final hasVariant =
+      variantName.trim().isNotEmpty || variantLabel.trim().isNotEmpty;
+  final hasSizeOrColor = size.trim().isNotEmpty || color.trim().isNotEmpty;
+
+  void add(String label, String value) {
+    final normalized = value.trim();
+    if (normalized.isEmpty || normalized.toLowerCase() == 'default') return;
+    final key = normalized.toLowerCase();
+    if (!seenValues.add(key)) {
+      return;
+    }
+    attributes.add(_CartItemAttribute(label: label, value: normalized));
+  }
+
+  if (normalizedVariantType == 'other') {
+    add('Variant', variantName);
+    add('Variant', variantLabel);
+    return attributes;
+  }
+
+  if (normalizedVariantType == 'fashion') {
+    add('Size', size);
+    add('Color', color);
+    if (attributes.isEmpty) {
+      add('Variant', variantName);
+      add('Variant', variantLabel);
+    }
+    return attributes;
+  }
+
+  if (hasVariant && !hasSizeOrColor) {
+    add('Variant', variantName);
+    add('Variant', variantLabel);
+  } else {
+    add('Size', size);
+    add('Color', color);
+    if (attributes.isEmpty) {
+      add('Variant', variantName);
+      add('Variant', variantLabel);
+    }
+  }
+
+  return attributes;
+}
+
+List<InlineSpan> _attributeTextSpans(List<_CartItemAttribute> attributes) {
+  final spans = <InlineSpan>[];
+  const separatorStyle = TextStyle(fontWeight: FontWeight.normal);
+
+  for (var index = 0; index < attributes.length; index++) {
+    if (index > 0) {
+      spans.add(const TextSpan(text: '  |  ', style: separatorStyle));
+    }
+
+    final attribute = attributes[index];
+    spans.add(
+      TextSpan(
+        text: '${attribute.label}: ',
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+    );
+    spans.add(TextSpan(text: attribute.value));
+  }
+
+  return spans;
 }
 
 String? _discountText({

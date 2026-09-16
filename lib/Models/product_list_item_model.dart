@@ -1,3 +1,5 @@
+import 'package:yi_app/Utils/laravel_image_url.dart';
+
 class ProductListItemModel {
   const ProductListItemModel({
     required this.id,
@@ -157,10 +159,10 @@ String _extractImageUrl(String value) {
   final markdownMatch = RegExp(r'^\[(.+)\]\((.+)\)$').firstMatch(value);
   if (markdownMatch != null) {
     final url = markdownMatch.group(2)?.trim() ?? '';
-    if (url.isNotEmpty) return url;
+    if (url.isNotEmpty) return resolveLaravelImageUrl(url) ?? '';
   }
 
-  return value;
+  return resolveLaravelImageUrl(value) ?? '';
 }
 
 DateTime? _readCreatedAt(Map<dynamic, dynamic> json) {

@@ -1,3 +1,5 @@
+import 'package:yi_app/Utils/laravel_image_url.dart';
+
 class WishlistItemModel {
   const WishlistItemModel({
     required this.wishlistId,
@@ -47,11 +49,13 @@ class WishlistItemModel {
       discountPercentage: json['discount_percentage']?.toString() ??
           product['discount_percentage']?.toString() ??
           '',
-      imageUrl: json['image']?.toString() ??
-          json['image_url']?.toString() ??
-          product['image']?.toString() ??
-          product['image_url']?.toString() ??
-          product['primary_image']?.toString(),
+      imageUrl: resolveLaravelImageUrl(
+        json['image'] ??
+            json['image_url'] ??
+            product['image'] ??
+            product['image_url'] ??
+            product['primary_image'],
+      ),
     );
   }
 

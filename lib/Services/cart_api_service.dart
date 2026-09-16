@@ -16,20 +16,52 @@ class CartApiService {
   Future<List<CartSummaryItemModel>> fetchItems({
     required String sanctumToken,
   }) async {
-    final response = await _dio.get(
-      cartItemsUrl,
-      options: _authOptions(sanctumToken),
-    );
+    try {
+      final response = await _dio.get(
+        cartItemsUrl,
+        options: _authOptions(sanctumToken),
+      );
 
-    final responseData = response.data;
-    if (responseData is Map) {
-      final rawItems = responseData['cart_items'] ??
-          responseData['items'] ??
-          responseData['data'];
-      return CartSummaryItemModel.listFromJson(rawItems);
+      if (_isEmptyBasketResponse(response.statusCode, response.data)) {
+        return const [];
+      }
+
+      final responseData = response.data;
+      if (responseData is Map) {
+        final rawItems = responseData['cart_items'] ??
+            responseData['items'] ??
+            responseData['data'];
+        return CartSummaryItemModel.listFromJson(rawItems);
+      }
+
+      return CartSummaryItemModel.listFromJson(responseData);
+    } on DioException catch (exception) {
+      if (_isEmptyBasket(exception)) return const [];
+      rethrow;
+    }
+  }
+
+  static String messageFor(
+    DioException exception, {
+    String fallback = 'Could not complete cart request.',
+  }) {
+    final data = exception.response?.data;
+    if (data is Map) {
+      for (final key in const ['message', 'error', 'exception']) {
+        final text = data[key]?.toString().trim() ?? '';
+        if (text.isNotEmpty) return text;
+      }
     }
 
-    return CartSummaryItemModel.listFromJson(responseData);
+    final statusCode = exception.response?.statusCode;
+    if (statusCode == 401 || statusCode == 403) {
+      return 'Session expired. Please login again.';
+    }
+    if (statusCode == 500) {
+      return fallback;
+    }
+
+    return fallback;
   }
 
   Future<void> addItem({
@@ -50,19 +82,19 @@ class CartApiService {
 
     debugPrint('Cart add request: $payload');
 
-    try {
-      final response = await _dio.post(
-        cartItemsUrl,
-        data: payload,
-        options: _authOptions(sanctumToken),
+    final response = await _dio.post(
+      cartItemsUrl,
+      data: payload,
+      options: _authOptions(sanctumToken),
+    );
+    debugPrint('Cart add response: ${response.statusCode} ${response.data}');
+
+    if (response.statusCode != null && response.statusCode! >= 400) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        type: DioExceptionType.badResponse,
       );
-      debugPrint('Cart add response: ${response.statusCode} ${response.data}');
-    } on DioException catch (exception) {
-      debugPrint(
-        'Cart add failed: ${exception.response?.statusCode} '
-        '${exception.response?.data}',
-      );
-      rethrow;
     }
   }
 
@@ -92,26 +124,59 @@ class CartApiService {
 
   Future<CartSummaryModel> fetchSummary({
     required String sanctumToken,
-    required int addressBookId,
+    int? addressBookId,
   }) async {
-    final response = await _dio.get(
-      cartItemsUrl,
-      queryParameters: {
-        'address_book_id': addressBookId,
-      },
-      options: _authOptions(sanctumToken),
-    );
+    try {
+      final response = await _dio.get(
+        cartItemsUrl,
+        options: _authOptions(sanctumToken),
+      );
 
-    final responseData = response.data;
-    if (responseData is Map) {
-      return CartSummaryModel.fromJson(responseData);
+      final responseData = response.data;
+      if (_isEmptyBasketResponse(response.statusCode, responseData)) {
+        return CartSummaryModel.emptyBasket(
+          message: responseData is Map ? responseData['message']?.toString() : null,
+          logoUrl: responseData is Map ? responseData['logo']?.toString() : null,
+        );
+      }
+
+      if (responseData is Map) {
+        return CartSummaryModel.fromJson(responseData);
+      }
+
+      return CartSummaryModel.fromJson(const {});
+    } on DioException catch (exception) {
+      if (_isEmptyBasket(exception)) {
+        final data = exception.response?.data;
+        return CartSummaryModel.emptyBasket(
+          message: data is Map ? data['message']?.toString() : null,
+          logoUrl: data is Map ? data['logo']?.toString() : null,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  bool _isEmptyBasket(DioException exception) {
+    return _isEmptyBasketResponse(
+      exception.response?.statusCode,
+      exception.response?.data,
+    );
+  }
+
+  bool _isEmptyBasketResponse(int? statusCode, dynamic data) {
+    if (data is Map) {
+      final message = data['message']?.toString().toLowerCase() ?? '';
+      final hasLogo = data['logo'] != null;
+      if (hasLogo || message.contains('basket is empty')) return true;
     }
 
-    return CartSummaryModel.fromJson(const {});
+    return statusCode == 400;
   }
 
   Options _authOptions(String sanctumToken) {
     return Options(
+      validateStatus: (status) => status != null && status < 500,
       headers: {
         'Accept': 'application/json',
         'Content-Type': 'application/json',

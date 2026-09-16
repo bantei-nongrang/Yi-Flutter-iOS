@@ -7,11 +7,6 @@ import 'package:yi_app/Services/auth_api_service.dart';
 class OrderApiService {
   OrderApiService({Dio? dio}) : _dio = dio ?? Dio();
 
-  static const String storeOrderUrl = String.fromEnvironment(
-    'LARAVEL_STORE_ORDER_URL',
-    defaultValue: '${AuthApiService.apiBaseUrl}/store/order',
-  );
-
   static const String cancelOrderUrl = String.fromEnvironment(
     'LARAVEL_CANCEL_ORDER_URL',
     defaultValue: '${AuthApiService.apiBaseUrl}/orders/cancel',
@@ -19,6 +14,11 @@ class OrderApiService {
 
   static const String ordersUrl = String.fromEnvironment(
     'LARAVEL_ORDERS_URL',
+    defaultValue: '${AuthApiService.apiBaseUrl}/orders',
+  );
+
+  static const String orderTrackingUrl = String.fromEnvironment(
+    'LARAVEL_ORDER_TRACKING_URL',
     defaultValue: '${AuthApiService.apiBaseUrl}/orders',
   );
 
@@ -82,30 +82,37 @@ class OrderApiService {
     }
   }
 
-  Future<Response<dynamic>> placeOrder({
+  Future<OrderTrackingModel> fetchOrderTracking({
     required String sanctumToken,
-    required int addressBookId,
+    required int orderDetailId,
   }) async {
-    final payload = {
-      'address_book_id': addressBookId,
-      'address_id': addressBookId,
-    };
-
-    debugPrint('Place order request: $storeOrderUrl $payload');
+    final url = '$orderTrackingUrl/$orderDetailId/courier-location';
+    debugPrint('Fetch order tracking request: $url');
 
     try {
-      final response = await _dio.post(
-        storeOrderUrl,
-        data: payload,
+      final response = await _dio.get(
+        url,
         options: _authOptions(sanctumToken),
       );
       debugPrint(
-        'Place order response: ${response.statusCode} ${response.data}',
+        'Fetch order tracking response: ${response.statusCode} ${response.data}',
       );
-      return response;
+
+      final responseData = response.data;
+      if (responseData is Map) {
+        final data = responseData['data'];
+        if (data is Map) {
+          return OrderTrackingModel.fromJson(Map<dynamic, dynamic>.from(data));
+        }
+        return OrderTrackingModel.fromJson(
+          Map<dynamic, dynamic>.from(responseData),
+        );
+      }
+
+      throw StateError('Invalid order tracking response');
     } on DioException catch (exception) {
       debugPrint(
-        'Place order failed: ${exception.response?.statusCode} '
+        'Fetch order tracking failed: ${exception.response?.statusCode} '
         '${exception.response?.data}',
       );
       rethrow;
@@ -114,11 +121,11 @@ class OrderApiService {
 
   Future<Response<dynamic>> cancelOrder({
     required String sanctumToken,
-    required int orderId,
+    required int orderDetailId,
     required String reason,
   }) async {
     final payload = {
-      'order_id': orderId,
+      'order_detail_id': orderDetailId,
       'reason': reason,
     };
 
@@ -145,12 +152,10 @@ class OrderApiService {
 
   Future<Response<dynamic>> createPayment({
     required String sanctumToken,
-    required int orderId,
     required String paymentMethod,
   }) async {
     const url = '${AuthApiService.apiBaseUrl}/payment/create-order';
     final payload = {
-      'order_id': orderId,
       'payment_method': paymentMethod,
     };
 
@@ -283,4 +288,67 @@ class OrderApiService {
 
     return const [];
   }
+}
+
+class OrderTrackingModel {
+  const OrderTrackingModel({
+    required this.courierName,
+    required this.courierPhone,
+    required this.locations,
+  });
+
+  final String courierName;
+  final String courierPhone;
+  final List<OrderTrackingLocationModel> locations;
+
+  OrderTrackingLocationModel? get latestLocation {
+    if (locations.isEmpty) return null;
+    return locations.last;
+  }
+
+  factory OrderTrackingModel.fromJson(Map<dynamic, dynamic> json) {
+    final rawLocations = json['locations'];
+    final locations = rawLocations is List
+        ? rawLocations
+            .whereType<Map>()
+            .map(
+              (location) => OrderTrackingLocationModel.fromJson(
+                Map<dynamic, dynamic>.from(location),
+              ),
+            )
+            .toList()
+        : const <OrderTrackingLocationModel>[];
+
+    return OrderTrackingModel(
+      courierName: json['courier_name']?.toString() ?? '',
+      courierPhone: json['courier_phone']?.toString() ?? '',
+      locations: locations,
+    );
+  }
+}
+
+class OrderTrackingLocationModel {
+  const OrderTrackingLocationModel({
+    required this.latitude,
+    required this.longitude,
+    required this.createdAt,
+  });
+
+  final double latitude;
+  final double longitude;
+  final String createdAt;
+
+  factory OrderTrackingLocationModel.fromJson(Map<dynamic, dynamic> json) {
+    return OrderTrackingLocationModel(
+      latitude: _parseDouble(json['latitude']),
+      longitude: _parseDouble(json['longitude']),
+      createdAt: json['created_at']?.toString() ?? '',
+    );
+  }
+}
+
+double _parseDouble(dynamic value) {
+  if (value is double) return value;
+  if (value is int) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '') ?? 0;
 }

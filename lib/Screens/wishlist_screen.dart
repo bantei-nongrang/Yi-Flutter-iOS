@@ -5,6 +5,7 @@ import 'package:yi_app/Models/wishlist_item_model.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/wishlist_api_service.dart';
 import 'package:yi_app/app_colors.dart';
+import 'package:yi_app/UI/Widgets/Atoms/cart_badge_icon.dart';
 import 'package:yi_app/UI/Widgets/Organisms/home_screen_floating_action_button_widget.dart';
 
 class WishlistScreen extends StatefulWidget {
@@ -159,8 +160,14 @@ class _WishlistScreenState extends State<WishlistScreen> {
             label: 'Wishlist',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.shopping_cart_outlined),
-            activeIcon: Icon(Icons.shopping_cart),
+            icon: CartBadgeIcon(
+              icon: Icons.shopping_cart_outlined,
+              iconColor: Colors.black54,
+            ),
+            activeIcon: CartBadgeIcon(
+              icon: Icons.shopping_cart,
+              iconColor: Colors.black,
+            ),
             label: 'Cart',
           ),
         ],

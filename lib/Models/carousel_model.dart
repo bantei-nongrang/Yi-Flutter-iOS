@@ -1,3 +1,5 @@
+import 'package:yi_app/Utils/laravel_image_url.dart';
+
 class CarouselModel {
   const CarouselModel({
     required this.id,
@@ -18,7 +20,7 @@ class CarouselModel {
       id: int.tryParse(json['id']?.toString() ?? '') ?? 0,
       title: json['category']?.toString() ?? json['title']?.toString() ?? '',
       categoryId: int.tryParse(json['category_id']?.toString() ?? '') ?? 0,
-      imageUrl: json['image']?.toString() ?? '',
+      imageUrl: resolveLaravelImageUrl(json['image'] ?? json['image_url']) ?? '',
       displayOrder: int.tryParse(json['display_order']?.toString() ?? '') ?? 0,
     );
   }

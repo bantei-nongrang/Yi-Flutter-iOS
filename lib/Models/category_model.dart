@@ -1,3 +1,5 @@
+import 'package:yi_app/Utils/laravel_image_url.dart';
+
 class CategoryModel {
   const CategoryModel({
     required this.id,
@@ -16,7 +18,7 @@ class CategoryModel {
       id: int.tryParse(json['id']?.toString() ?? '') ?? 0,
       categoryName: json['category_name']?.toString() ?? '',
       slug: json['slug']?.toString() ?? '',
-      imageUrl: json['image_url']?.toString(),
+      imageUrl: resolveLaravelImageUrl(json['image_url'] ?? json['image']),
     );
   }
 }

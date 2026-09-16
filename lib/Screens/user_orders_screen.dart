@@ -187,16 +187,6 @@ class _OrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = order.status.trim().isEmpty ? 'Unknown' : order.status.trim();
-    final normalizedStatus = status.toLowerCase();
-    final isDelivered = normalizedStatus == 'delivered';
-    final statusColor =
-        isDelivered ? AppColors.primaryGreenColor : AppColors.primaryColor;
-    final statusIcon = isDelivered
-        ? Icons.check_circle
-        : normalizedStatus == 'unknown'
-            ? Icons.help_outline
-            : Icons.local_shipping;
     final itemLabel = '${order.productCount} item'
         '${order.productCount == 1 ? '' : 's'}';
 
@@ -244,12 +234,12 @@ class _OrderCard extends StatelessWidget {
                         spacing: 6,
                         runSpacing: 6,
                         children: [
-                          _StatusChip(
-                            icon: statusIcon,
-                            label: status,
-                            color: statusColor,
-                          ),
                           _MetaChip(label: itemLabel),
+                          if (order.paymentStatus != null &&
+                              order.paymentStatus!.trim().isNotEmpty)
+                            _PaymentStatusChip(
+                              label: order.paymentStatus!.trim(),
+                            ),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -421,38 +411,6 @@ class _PreviewTile extends StatelessWidget {
   }
 }
 
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Chip(
-      avatar: Icon(icon, size: 14, color: color),
-      label: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      backgroundColor: color.withOpacity(0.1),
-      side: BorderSide(color: color.withOpacity(0.2)),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    );
-  }
-}
-
 class _MetaChip extends StatelessWidget {
   const _MetaChip({required this.label});
 
@@ -464,6 +422,55 @@ class _MetaChip extends StatelessWidget {
       label: Text(label),
       backgroundColor: AppColors.greyWhiteColor,
       labelStyle: const TextStyle(fontSize: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+  }
+}
+
+class _PaymentStatusChip extends StatelessWidget {
+  const _PaymentStatusChip({required this.label});
+
+  final String label;
+
+  Color get _color {
+    final normalized = label.trim().toLowerCase();
+    if (normalized.contains('paid') ||
+        normalized.contains('success') ||
+        normalized.contains('completed')) {
+      return AppColors.primaryGreenColor;
+    }
+    if (normalized.contains('pending') || normalized.contains('processing')) {
+      return Colors.orange.shade700;
+    }
+    if (normalized.contains('fail') ||
+        normalized.contains('cancel') ||
+        normalized.contains('declined')) {
+      return Colors.red.shade700;
+    }
+    if (normalized.contains('refund')) {
+      return Colors.blue.shade700;
+    }
+    return AppColors.primaryColor;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _color;
+
+    return Chip(
+      avatar: Icon(Icons.payments_outlined, size: 14, color: color),
+      label: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      backgroundColor: color.withOpacity(0.1),
+      side: BorderSide(color: color.withOpacity(0.2)),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,

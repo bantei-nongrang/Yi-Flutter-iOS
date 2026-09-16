@@ -60,21 +60,21 @@ class ProductCard extends StatelessWidget {
             ),
             SizedBox(height: compact ? 4.0 : 6.0),
             Expanded(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  compact ? 5.0 : 8.0,
-                  compact ? 0.0 : 4.0,
-                  compact ? 5.0 : 8.0,
-                  compact ? 4.0 : 8.0,
-                ),
-                child: Column(
+              child: ClipRect(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    compact ? 5.0 : 8.0,
+                    compact ? 0.0 : 4.0,
+                    compact ? 5.0 : 8.0,
+                    compact ? 4.0 : 8.0,
+                  ),
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.max,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       product.productName,
-                      maxLines: 1,
-                      softWrap: false,
+                      maxLines: compact ? 1 : 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
@@ -92,37 +92,40 @@ class ProductCard extends StatelessWidget {
                     ],
                     const SizedBox(height: 1),
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Expanded(
-                          child: Wrap(
-                            spacing: 4,
-                            runSpacing: 1,
-                            crossAxisAlignment: WrapCrossAlignment.center,
+                          child: Row(
                             children: [
-                              Text(
-                                product.sellingPrice.isEmpty
-                                    ? 'Price unavailable'
-                                    : '\u20B9${product.sellingPrice}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: compact ? 10.0 : 14,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              if (product.mrp.isNotEmpty &&
-                                  product.mrp != product.sellingPrice)
-                                Text(
-                                  '\u20B9${product.mrp}',
+                              Flexible(
+                                child: Text(
+                                  product.sellingPrice.isEmpty
+                                      ? 'Price unavailable'
+                                      : '\u20B9${product.sellingPrice}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: compact ? 9.0 : 11,
-                                    color: Colors.grey.shade600,
-                                    decoration: TextDecoration.lineThrough,
+                                    fontSize: compact ? 10.0 : 14,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
+                              ),
+                              if (product.mrp.isNotEmpty &&
+                                  product.mrp != product.sellingPrice) ...[
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    '\u20B9${product.mrp}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: compact ? 9.0 : 11,
+                                      color: Colors.grey.shade600,
+                                      decoration: TextDecoration.lineThrough,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -131,8 +134,7 @@ class ProductCard extends StatelessWidget {
                           Flexible(
                             child: Text(
                               discountText,
-                              softWrap: true,
-                              maxLines: compact ? 2 : 1,
+                              maxLines: 1,
                               textAlign: TextAlign.right,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -145,7 +147,7 @@ class ProductCard extends StatelessWidget {
                         ],
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    SizedBox(height: compact ? 3.0 : 6.0),
                     Align(
                       alignment: Alignment.centerRight,
                       child: Padding(
@@ -162,6 +164,7 @@ class ProductCard extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
                 ),
               ),
             ),

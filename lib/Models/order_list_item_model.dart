@@ -2,22 +2,24 @@ class OrderListItemModel {
   const OrderListItemModel({
     required this.orderId,
     required this.orderNo,
-    required this.status,
     required this.totalAmount,
     required this.productCount,
     required this.productImages,
     required this.remainingProducts,
     this.deliveredDate,
+    this.paymentStatusId,
+    this.paymentStatus,
   });
 
   final int orderId;
   final String orderNo;
-  final String status;
   final String totalAmount;
   final int productCount;
   final List<String> productImages;
   final int remainingProducts;
   final String? deliveredDate;
+  final int? paymentStatusId;
+  final String? paymentStatus;
 
   factory OrderListItemModel.fromJson(Map<dynamic, dynamic> json) {
     final productImages = _parseImages(
@@ -30,9 +32,6 @@ class OrderListItemModel {
           _parseInt(json['order_id'] ?? json['id'] ?? json['orderId']) ?? 0,
       orderNo:
           json['order_no']?.toString() ?? json['orderNo']?.toString() ?? '',
-      status: _extractOrderStatus(
-        json['status'] ?? json['order_status'] ?? json['orderStatus'],
-      ),
       totalAmount: json['total_amount']?.toString() ?? '',
       productCount:
           _parseInt(json['product_count'] ?? json['productCount']) ?? 0,
@@ -45,6 +44,11 @@ class OrderListItemModel {
           _parseInt(json['remaining_products'] ?? json['remainingProducts']) ??
               0,
       deliveredDate: json['delivered_date']?.toString(),
+      paymentStatusId: _parseInt(
+        json['payment_status_id'] ?? json['paymentStatusId'],
+      ),
+      paymentStatus: json['payment_status']?.toString() ??
+          json['paymentStatus']?.toString(),
     );
   }
 
@@ -67,11 +71,4 @@ class OrderListItemModel {
 
     return const [];
   }
-}
-
-String _extractOrderStatus(dynamic value) {
-  final raw = value?.toString().trim() ?? '';
-  if (raw.isEmpty) return '';
-
-  return raw.replaceAll('_', ' ').replaceAll('-', ' ');
 }

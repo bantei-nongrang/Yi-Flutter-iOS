@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:yi_app/Services/auth_api_service.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
+import 'package:yi_app/app_colors.dart';
 
 import '../UI/Widgets/Atoms/list_tile.dart';
 import '../UI/Widgets/Organisms/cupertino_logout_dialog.dart';
@@ -219,32 +220,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              _isLoadingProfile
-                  ? 'Loading...'
-                  : (_userName.isEmpty ? 'User' : _userName),
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w500,
-              ),
+            const SizedBox(height: 12),
+            _ProfileAccountHeader(
+              isLoading: _isLoadingProfile,
+              name: _userName,
+              phone: _userPhone,
             ),
-            if (_userPhone.isNotEmpty)
-              Text(
-                _userPhone,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w300,
-                ),
-              ),
-            if (_userEmail.isNotEmpty)
-              Text(
-                _userEmail,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w300,
-                ),
-              ),
+            const SizedBox(height: 18),
             // User Information
             const Text(
               'YOUR INFORMATION',
@@ -302,6 +284,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
               },
             ),
             customListTile(
+              icon: Icons.description_outlined,
+              title: 'Terms and Conditions',
+              callback: () {
+                Navigator.of(context).pushNamed('/app/terms');
+              },
+            ),
+            customListTile(
+              icon: Icons.quiz_outlined,
+              title: 'FAQ',
+              callback: () {
+                Navigator.of(context).pushNamed('/app/faq');
+              },
+            ),
+            customListTile(
+              icon: Icons.assignment_return_outlined,
+              title: 'Return Policy',
+              callback: () {
+                Navigator.of(context).pushNamed('/app/return-policy');
+              },
+            ),
+            customListTile(
+              icon: Icons.support_agent_outlined,
+              title: 'Help & Support',
+              callback: () {
+                Navigator.of(context).pushNamed('/app/help-support');
+              },
+            ),
+            customListTile(
               icon: Icons.logout,
               title: 'Log out',
               callback: () {
@@ -316,7 +326,99 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+}
 
+class _ProfileAccountHeader extends StatelessWidget {
+  const _ProfileAccountHeader({
+    required this.isLoading,
+    required this.name,
+    required this.phone,
+  });
+
+  final bool isLoading;
+  final String name;
+  final String phone;
+
+  @override
+  Widget build(BuildContext context) {
+    final displayName = isLoading
+        ? 'Loading profile...'
+        : (name.trim().isEmpty ? 'User' : name.trim());
+    final displayPhone = isLoading
+        ? 'Please wait'
+        : (phone.trim().isEmpty ? 'Phone number unavailable' : phone.trim());
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.grey.shade200),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.black,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.phone_outlined,
+                      size: 16,
+                      color: Colors.grey.shade600,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        displayPhone,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.grey.shade700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 14),
+          CircleAvatar(
+            radius: 31,
+            backgroundColor: AppColors.greyWhiteColor,
+            child: Icon(
+              Icons.person_outline,
+              size: 34,
+              color: Colors.grey.shade700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _EditProfileDialog extends StatefulWidget {

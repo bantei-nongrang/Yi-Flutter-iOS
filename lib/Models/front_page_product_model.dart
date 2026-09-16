@@ -1,3 +1,5 @@
+import 'package:yi_app/Utils/laravel_image_url.dart';
+
 class FrontPageProductModel {
   const FrontPageProductModel({
     required this.id,
@@ -11,6 +13,11 @@ class FrontPageProductModel {
     required this.slug,
     this.stock,
     this.imageUrl,
+    this.variantId,
+    this.variantType,
+    this.variantName,
+    this.size,
+    this.color,
   });
 
   final int id;
@@ -24,6 +31,22 @@ class FrontPageProductModel {
   final String slug;
   final int? stock;
   final String? imageUrl;
+  /// The ID belongs to the variant table, not to ProductImage or Product.
+  final int? variantId;
+  /// Laravel returns either `fashion` or `other` for a variant-backed image.
+  final String? variantType;
+  final String? variantName;
+  final String? size;
+  final String? color;
+
+  String? get variantLabel {
+    final parts = <String>[
+      if ((variantName ?? '').trim().isNotEmpty) variantName!.trim(),
+      if ((size ?? '').trim().isNotEmpty) size!.trim(),
+      if ((color ?? '').trim().isNotEmpty) color!.trim(),
+    ];
+    return parts.isEmpty ? null : parts.join(' / ');
+  }
 
   factory FrontPageProductModel.fromJson(Map<dynamic, dynamic> json) {
     return FrontPageProductModel(
@@ -39,9 +62,29 @@ class FrontPageProductModel {
       expiryDate: json['expiry_date']?.toString() ?? '',
       slug: json['slug']?.toString() ?? '',
       stock: _readStock(json),
-      imageUrl: json['image_url']?.toString() ?? json['image']?.toString(),
+      imageUrl: resolveLaravelImageUrl(json['image_url'] ?? json['image']),
+      variantId: _readOptionalInt(json['variant_id']),
+      variantType: _readVariantType(json['variant_type']),
+      variantName: _readOptionalText(json['variant_name']),
+      size: _readOptionalText(json['size']),
+      color: _readOptionalText(json['color']),
     );
   }
+}
+
+int? _readOptionalInt(dynamic value) {
+  final parsed = int.tryParse(value?.toString() ?? '');
+  return parsed != null && parsed > 0 ? parsed : null;
+}
+
+String? _readVariantType(dynamic value) {
+  final type = value?.toString().trim().toLowerCase();
+  return type == 'fashion' || type == 'other' ? type : null;
+}
+
+String? _readOptionalText(dynamic value) {
+  final text = value?.toString().trim();
+  return text == null || text.isEmpty ? null : text;
 }
 
 int _readProductId(Map<dynamic, dynamic> json) {

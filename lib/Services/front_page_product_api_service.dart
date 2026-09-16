@@ -67,12 +67,29 @@ class FrontPageProductApiService {
       return [];
     }
 
-    return productsData
+    final products = productsData
         .whereType<Map>()
         .map((json) => FrontPageProductModel.fromJson(
               Map<dynamic, dynamic>.from(json),
             ))
         .where((product) => product.productName.isNotEmpty)
         .toList();
+
+    return _uniqueByProduct(products);
+  }
+
+  List<FrontPageProductModel> _uniqueByProduct(
+    List<FrontPageProductModel> products,
+  ) {
+    final seen = <int>{};
+    final unique = <FrontPageProductModel>[];
+
+    for (final product in products) {
+      final key = product.productId > 0 ? product.productId : product.id;
+      if (!seen.add(key)) continue;
+      unique.add(product);
+    }
+
+    return unique;
   }
 }

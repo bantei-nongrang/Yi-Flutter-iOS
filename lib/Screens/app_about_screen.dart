@@ -20,19 +20,19 @@ class AppAboutScreen extends StatelessWidget {
           // crossAxisAlignment: CrossAxisAlignment.start,
           children: const [
             Text(
-              'About us',
+              'ABOUT US - Yï',
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w500,
               ),
             ),
-            Text(
-              'v15.30.2',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w200,
-              ),
-            ),
+            // Text(
+            //   'v15.30.2',
+            //   style: TextStyle(
+            //     fontSize: 18,
+            //     fontWeight: FontWeight.w200,
+            //   ),
+            // ),
             Text(introParagraph)
           ],
         ),

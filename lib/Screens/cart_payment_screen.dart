@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:yi_app/Models/cart_checkout_arguments.dart';
 import 'package:yi_app/Models/cart_summary_model.dart';
+import 'package:yi_app/Models/order_confirmation_arguments.dart';
 import 'package:yi_app/Models/user_address.dart';
 import 'package:yi_app/Providers/cart_provider.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
@@ -43,6 +44,7 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
   int? _paymentId;
   String? _gatewayOrderId;
   Completer<void>? _paymentCompleter;
+  bool _razorpayFailureHandled = false;
 
   UserAddress get _address => widget.arguments.address;
 
@@ -81,14 +83,10 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
       if (token == null || token.isEmpty) {
         throw StateError('Please login to view cart.');
       }
-      final addressBookId = _address.id;
-      if (addressBookId == null) {
-        throw StateError('Selected address is missing an id.');
-      }
 
       final summary = await _cartApiService.fetchSummary(
         sanctumToken: token,
-        addressBookId: addressBookId,
+        addressBookId: _address.id,
       );
 
       if (!mounted) return;
@@ -124,6 +122,7 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
     final token = await _authTokenStorage.readSanctumToken();
     final addressBookId = _address.id;
     final summary = _summary;
+    final charges = summary?.summary;
     final hasOutOfStockItems =
         summary?.items.any((item) => item.stock != null && item.stock! <= 0) ??
             false;
@@ -132,6 +131,7 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
         addressBookId == null ||
         summary == null ||
         summary.items.isEmpty ||
+        charges == null ||
         hasOutOfStockItems ||
         _isPlacingOrder) {
       return;
@@ -142,32 +142,29 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
     });
 
     try {
-      final orderResponse = await _orderApiService.placeOrder(
-        sanctumToken: token,
-        addressBookId: addressBookId,
-      );
-      final orderId = _extractOrderId(orderResponse.data);
-      if (orderId == null) {
-        throw StateError('Could not read order id from Laravel response.');
-      }
-
       final paymentResponse = await _orderApiService.createPayment(
         sanctumToken: token,
-        orderId: orderId,
         paymentMethod: _paymentMode == _PaymentMode.cod ? 'cod' : 'razorpay',
       );
 
       final paymentData = paymentResponse.data;
+      if (paymentData is Map && paymentData['success'] == false) {
+        throw StateError(
+          paymentData['message']?.toString() ?? 'Could not create payment.',
+        );
+      }
+
       _paymentId = _extractPaymentId(paymentData);
+      if (_paymentId == null) {
+        throw StateError('Could not read payment id from Laravel response.');
+      }
+
       if (_paymentMode == _PaymentMode.cod) {
+        final orderId = _extractOrderId(paymentData);
+        final orderNo = _extractOrderNo(paymentData);
         debugPrint('COD payment created: $_paymentId for order $orderId');
 
-        if (!mounted) return;
-        context.read<CartProvider>().clear();
-        Navigator.of(context).pushNamedAndRemoveUntil(
-          '/order/confirm',
-          (Route<dynamic> route) => route.isFirst,
-        );
+        _goToOrderConfirmation(orderId: orderId, orderNo: orderNo);
         return;
       }
 
@@ -177,17 +174,24 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
       final gatewayKey =
           paymentData is Map ? paymentData['key']?.toString() : null;
       final amount = paymentData is Map
-          ? _parseAmount(paymentData['amount'] ?? summary.summary.grandTotal)
-          : _parseAmount(summary.summary.grandTotal);
+          ? _resolveCheckoutAmount(
+              paymentData['amount'],
+              charges.grandTotal,
+            )
+          : _resolveCheckoutAmount(null, charges.grandTotal);
 
       if (gatewayOrderId == null ||
           gatewayOrderId.isEmpty ||
           gatewayKey == null ||
           gatewayKey.isEmpty) {
+        await _notifyPaymentFailure(
+          reason: 'Razorpay checkout data is missing.',
+        );
         throw StateError('Razorpay checkout data is missing.');
       }
 
       _gatewayOrderId = gatewayOrderId;
+      _razorpayFailureHandled = false;
 
       await _openRazorpayCheckout(
         key: gatewayKey,
@@ -208,7 +212,7 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
             : message ?? 'Could not place order.',
       );
     } catch (exception) {
-      if (!mounted) return;
+      if (!mounted || _razorpayFailureHandled) return;
       _showMessage(
         exception.toString().replaceFirst('Bad state: ', ''),
       );
@@ -231,12 +235,12 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
     return null;
   }
 
-  int _parseAmount(dynamic amountValue) {
-    if (amountValue is int) return amountValue * 100;
-    if (amountValue is double) return (amountValue * 100).round();
-    final parsed = double.tryParse(amountValue?.toString() ?? '');
-    if (parsed == null) return 0;
-    return (parsed * 100).round();
+  int _resolveCheckoutAmount(dynamic apiAmount, double grandTotal) {
+    if (apiAmount is int) return apiAmount;
+    if (apiAmount is double) return apiAmount.round();
+    final parsed = int.tryParse(apiAmount?.toString() ?? '');
+    if (parsed != null) return parsed;
+    return (grandTotal * 100).round();
   }
 
   Future<void> _openRazorpayCheckout({
@@ -265,9 +269,55 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
     try {
       _razorpay.open(options);
     } catch (exception) {
+      unawaited(
+        _notifyPaymentFailure(
+          reason: 'Could not open Razorpay checkout.',
+        ),
+      );
       _paymentCompleter?.completeError(exception);
       rethrow;
     }
+  }
+
+  Future<String?> _notifyPaymentFailure({String? reason}) async {
+    final token = await _authTokenStorage.readSanctumToken();
+    final paymentId = _paymentId;
+    if (token == null || token.isEmpty || paymentId == null) {
+      return null;
+    }
+
+    try {
+      final response = await _orderApiService.failPayment(
+        sanctumToken: token,
+        paymentId: paymentId,
+        reason: reason,
+      );
+      return _apiErrorMessage(response.data);
+    } on DioException catch (exception) {
+      return _apiErrorMessage(exception.response?.data);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? _sanitizeRazorpayField(String? value) {
+    final trimmed = value?.trim();
+    if (trimmed == null ||
+        trimmed.isEmpty ||
+        trimmed.toLowerCase() == 'undefined' ||
+        trimmed.toLowerCase() == 'null') {
+      return null;
+    }
+    return trimmed;
+  }
+
+  String _razorpayFailureReason(PaymentFailureResponse response) {
+    final code = _sanitizeRazorpayField(response.code?.toString());
+    final message = _sanitizeRazorpayField(response.message?.toString());
+    if (code != null && message != null) {
+      return '[$code] $message';
+    }
+    return message ?? code ?? 'Payment cancelled by user.';
   }
 
   Future<void> _handlePaymentSuccess(PaymentSuccessResponse response) async {
@@ -276,7 +326,7 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
     if (token == null || token.isEmpty || paymentId == null) return;
 
     try {
-      await _orderApiService.verifyPayment(
+      final verifyResponse = await _orderApiService.verifyPayment(
         sanctumToken: token,
         paymentId: paymentId,
         razorpayPaymentId: response.paymentId ?? '',
@@ -284,22 +334,25 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
         razorpaySignature: response.signature ?? '',
       );
 
-      if (!mounted) return;
-      context.read<CartProvider>().clear();
-      Navigator.of(context).pushNamedAndRemoveUntil(
-        '/order/confirm',
-        (Route<dynamic> route) => route.isFirst,
+      _goToOrderConfirmation(
+        orderId: _extractOrderId(verifyResponse.data),
+        orderNo: _extractOrderNo(verifyResponse.data),
       );
       if (_paymentCompleter != null && !_paymentCompleter!.isCompleted) {
         _paymentCompleter!.complete();
       }
     } on DioException catch (exception) {
-      final message = _apiErrorMessage(exception.response?.data) ??
-          'Payment verification failed.';
+      final statusCode = exception.response?.statusCode;
+      final message = _apiErrorMessage(exception.response?.data);
+      final displayMessage = statusCode == 500
+          ? (message ??
+              'Payment received but we could not complete your order. '
+                  'Please contact support.')
+          : (message ?? 'Payment verification failed.');
       if (_paymentCompleter != null && !_paymentCompleter!.isCompleted) {
         _paymentCompleter!.completeError(exception);
       }
-      if (mounted) _showMessage(message);
+      if (mounted) _showMessage(displayMessage);
     } catch (exception) {
       if (_paymentCompleter != null && !_paymentCompleter!.isCompleted) {
         _paymentCompleter!.completeError(exception);
@@ -311,26 +364,18 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
   }
 
   Future<void> _handlePaymentError(PaymentFailureResponse response) async {
-    final token = await _authTokenStorage.readSanctumToken();
-    final paymentId = _paymentId;
-    if (token != null && token.isNotEmpty && paymentId != null) {
-      try {
-        await _orderApiService.failPayment(
-          sanctumToken: token,
-          paymentId: paymentId,
-          reason: response.message,
-        );
-      } catch (_) {
-        // Best-effort backend notification only.
-      }
-    }
+    _razorpayFailureHandled = true;
+    final reason = _razorpayFailureReason(response);
+    final backendMessage = await _notifyPaymentFailure(reason: reason);
+    final displayMessage =
+        backendMessage ?? reason;
 
     if (mounted) {
-      _showMessage(response.message ?? 'Payment failed.');
+      _showMessage(displayMessage);
     }
     if (_paymentCompleter != null && !_paymentCompleter!.isCompleted) {
       _paymentCompleter!.completeError(
-        StateError(response.message ?? 'Payment failed.'),
+        StateError(displayMessage),
       );
     }
   }
@@ -341,16 +386,78 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
     }
   }
 
+  void _goToOrderConfirmation({int? orderId, String? orderNo}) {
+    if (!mounted) return;
+    context.read<CartProvider>().clear();
+    final summary = _summary;
+    Navigator.of(context).pushNamedAndRemoveUntil(
+      '/order/confirm',
+      (Route<dynamic> route) => false,
+      arguments: OrderConfirmationArguments(
+        orderId: orderId,
+        orderNo: orderNo,
+        address: _address,
+        productImageUrls: summary?.items
+                .map((item) => item.imageUrl)
+                .whereType<String>()
+                .where((url) => url.isNotEmpty)
+                .toList() ??
+            const [],
+        itemCount: summary?.totalItems ?? 0,
+      ),
+    );
+  }
+
   int? _extractOrderId(dynamic responseData) {
-    if (responseData is Map) {
-      final direct = responseData['order_id'] ?? responseData['orderId'];
-      if (direct is int) return direct;
-      final data = responseData['data'];
-      if (data is Map) {
-        final nested = data['order_id'] ?? data['orderId'] ?? data['id'];
-        if (nested is int) return nested;
+    if (responseData is! Map) return null;
+
+    for (final key in const ['order_id', 'orderId']) {
+      final parsed = _parseId(responseData[key]);
+      if (parsed != null) return parsed;
+    }
+
+    for (final nestedKey in const ['data', 'order', 'payload']) {
+      final nested = responseData[nestedKey];
+      if (nested is! Map) continue;
+      for (final key in const ['order_id', 'orderId', 'id']) {
+        final parsed = _parseId(nested[key]);
+        if (parsed != null) return parsed;
       }
     }
+
+    return null;
+  }
+
+  String? _extractOrderNo(dynamic responseData) {
+    final raw = _firstNonNull(responseData, const [
+      'order_no',
+      'orderNo',
+    ]);
+    final value = raw?.toString().trim() ?? '';
+    return value.isEmpty ? null : value;
+  }
+
+  int? _parseId(dynamic value) {
+    if (value is int) return value;
+    return int.tryParse(value?.toString() ?? '');
+  }
+
+  dynamic _firstNonNull(dynamic data, List<String> keys) {
+    if (data is! Map) return null;
+
+    for (final key in keys) {
+      final value = data[key];
+      if (value != null) return value;
+    }
+
+    for (final nestedKey in const ['data', 'order', 'payload']) {
+      final nested = data[nestedKey];
+      if (nested is Map) {
+        final nestedValue = _firstNonNull(nested, keys);
+        if (nestedValue != null) return nestedValue;
+      }
+    }
+
     return null;
   }
 
@@ -406,10 +513,20 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
                 actionLabel: 'Retry',
                 onAction: _loadSummaryIfNeeded,
               )
-            else if (summary == null || summary.items.isEmpty)
-              const _MessageCard(message: 'Your cart is empty')
+            else if (summary == null ||
+                summary.items.isEmpty ||
+                summary.summary == null)
+              SizedBox(
+                height: MediaQuery.sizeOf(context).height * 0.65,
+                child: const Center(
+                  child: _EmptyCartState(),
+                ),
+              )
             else ...[
-              CartPriceDetailWidget(summary: summary.summary),
+              CartPriceDetailWidget(
+                summary: summary.summary,
+                items: cartItems,
+              ),
               if (hasOutOfStockItems)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
@@ -535,6 +652,42 @@ class _PaymentModeCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EmptyCartState extends StatelessWidget {
+  const _EmptyCartState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(
+          Icons.shopping_bag_outlined,
+          size: 84,
+          color: AppColors.primaryGreenColor,
+        ),
+        const SizedBox(height: 18),
+        const Text(
+          'Basket is Empty',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'The items you add will be shown here',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 14,
+            color: Colors.grey.shade600,
+          ),
+        ),
+      ],
     );
   }
 }

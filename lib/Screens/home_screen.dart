@@ -4,12 +4,14 @@ import 'package:yi_app/Providers/cart_provider.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/front_page_product_api_service.dart';
 import 'package:yi_app/navigation_observer.dart';
+import '../UI/Widgets/Atoms/cart_badge_icon.dart';
 import '../UI/Widgets/Organisms/category_with_products.dart';
 import '../UI/Widgets/Organisms/home_screen_app_bar.dart';
 import '../UI/Widgets/Organisms/home_screen_category_builder.dart';
 import '../UI/Widgets/Organisms/home_screen_search_bar.dart';
 import '../UI/Widgets/Organisms/home_screen_carousel.dart';
 import '../UI/Widgets/Organisms/home_screen_floating_action_button_widget.dart';
+import '../UI/Widgets/Organisms/home_screen_sections.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -136,8 +138,14 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
             label: 'Wishlist',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.shopping_cart_outlined),
-            activeIcon: Icon(Icons.shopping_cart),
+            icon: CartBadgeIcon(
+              icon: Icons.shopping_cart_outlined,
+              iconColor: Colors.black54,
+            ),
+            activeIcon: CartBadgeIcon(
+              icon: Icons.shopping_cart,
+              iconColor: Colors.black,
+            ),
             label: 'Cart',
           ),
         ],
@@ -154,40 +162,16 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
               height: 5,
             ),
           ),
-          const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.all(8.0),
-              child: Text(
-                'Categories',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 25,
-                ),
-              ),
-            ),
+          HomeScreenCateogoryWidget(
+            maxItems: 8,
+            showHeader: true,
+            onSeeAll: () => Navigator.of(context).pushNamed('/categories'),
           ),
-          const HomeScreenCateogoryWidget(),
           CatgorywithProducts(
             title: 'Groceries',
             fetchProducts: _frontPageProductApiService.fetchGroceryProducts,
           ),
-          CatgorywithProducts(
-            title: 'Featured Products',
-            fetchProducts: _frontPageProductApiService.fetchFrontPageProducts,
-          ),
-          CatgorywithProducts(
-            title: 'Top Picks',
-            fetchProducts: _frontPageProductApiService.fetchTopPickProducts,
-          ),
-          CatgorywithProducts(
-            title: 'New Arrivals',
-            fetchProducts: _frontPageProductApiService.fetchNewArrivalProducts,
-          ),
-          CatgorywithProducts(
-            title: 'Special Offers',
-            fetchProducts:
-                _frontPageProductApiService.fetchSpecialOfferProducts,
-          ),
+          const HomeScreenSections(),
           const SliverToBoxAdapter(
             child: SizedBox(
               height: 24,

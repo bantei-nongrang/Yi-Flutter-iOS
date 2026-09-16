@@ -163,7 +163,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     });
   }
 
-  Future<void> _showCancelDialog(OrderDetailModel order) async {
+  Future<void> _showCancelDialog(OrderDetailProductModel product) async {
     String inputReason = '';
 
     final reason = await showDialog<String?>(
@@ -227,13 +227,13 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     try {
       await _orderApiService.cancelOrder(
         sanctumToken: sanctumToken,
-        orderId: order.orderId,
+        orderDetailId: product.orderDetailId!,
         reason: reasonText,
       );
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Order cancelled successfully')),
+        const SnackBar(content: Text('Item cancelled successfully')),
       );
       _retry();
     } on DioException catch (error) {
@@ -241,7 +241,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            error.response?.data?.toString() ?? 'Failed to cancel order',
+            error.response?.data?.toString() ?? 'Failed to cancel item',
           ),
         ),
       );
@@ -363,21 +363,14 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                         _ProductDetailsCard(
                           order: order,
                           currentUserName: _currentUserName,
+                          onCancelPressed: _showCancelDialog,
                         ),
                         _BillDetailsCard(summary: order.summary),
+                        _PaymentMethodCard(order: order),
                         _AddressCard(address: order.address),
-                        _OrderMetaCard(order: order),
                         const SizedBox(height: 100),
                       ],
                     ),
-                    if (_BottomOrderActions.canCancelOrder(order))
-                      Align(
-                        alignment: Alignment.bottomCenter,
-                        child: _BottomOrderActions(
-                          order: order,
-                          onCancelPressed: _showCancelDialog,
-                        ),
-                      ),
                   ],
                 );
               },
@@ -453,10 +446,12 @@ class _ProductDetailsCard extends StatelessWidget {
   const _ProductDetailsCard({
     required this.order,
     required this.currentUserName,
+    required this.onCancelPressed,
   });
 
   final OrderDetailModel order;
   final String currentUserName;
+  final Future<void> Function(OrderDetailProductModel product) onCancelPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -487,6 +482,7 @@ class _ProductDetailsCard extends StatelessWidget {
                     product: products[index],
                     canReview: canReview,
                     currentUserName: currentUserName,
+                    onCancelPressed: () => onCancelPressed(products[index]),
                   ),
                   if (index != products.length - 1)
                     Divider(color: Colors.grey.shade200, height: 20),
@@ -514,17 +510,57 @@ class _ProductLineItem extends StatelessWidget {
     required this.product,
     required this.canReview,
     required this.currentUserName,
+    required this.onCancelPressed,
   });
 
   final OrderDetailProductModel product;
   final bool canReview;
   final String currentUserName;
+  final VoidCallback onCancelPressed;
+
+  bool get _canTrack =>
+      product.orderDetailId != null &&
+      product.orderDetailId! > 0 &&
+      !_isCancelled;
+
+  bool get _isCancelled {
+    final status = product.orderStatus.trim().toLowerCase();
+    return status == 'cancelled' || status == 'canceled';
+  }
+
+  bool get _canCancel {
+    final status = product.orderStatus.trim().toLowerCase();
+    return _canTrack &&
+        status.isNotEmpty &&
+        status != 'delivered' &&
+        status != 'cancelled' &&
+        status != 'canceled';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final statusLabel = product.orderStatus.trim().isEmpty
+        ? 'Processing'
+        : product.orderStatus.trim();
+    final statusColor = _statusColor(statusLabel);
+    final deliveredDate = product.deliveredDate?.trim() ?? '';
+    final deliveryTime = product.deliveryTime?.trim() ?? '';
+    final cancelReason = product.cancelReason?.trim() ?? '';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (deliveryTime.isNotEmpty) ...[
+          Text(
+            'Expected Delivery time: $deliveryTime',
+            style: TextStyle(
+              color: Colors.grey.shade800,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -558,8 +594,82 @@ class _ProductLineItem extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text('Qty: ${product.quantity}'),
-                  Text('Unit price: ${product.unitPrice}'),
-                  Text('Total price: ${product.totalPrice}'),
+                  Text('Unit price: ₹${product.unitPrice}'),
+                  Text('Total price: ₹${product.totalPrice}'),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _StatusChip(
+                        label: statusLabel,
+                        color: statusColor,
+                      ),
+                      if (deliveredDate.isNotEmpty)
+                        _DateChip(label: 'Delivered on $deliveredDate'),
+                      if (cancelReason.isNotEmpty)
+                        _ReasonChip(label: cancelReason),
+                    ],
+                  ),
+                  if (!_isCancelled) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _canCancel ? onCancelPressed : null,
+                            icon: const Icon(Icons.cancel_outlined, size: 18),
+                            label: const Text('Cancel'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.red.shade700,
+                              side: BorderSide(
+                                color: Colors.red.shade200,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                                horizontal: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: _canTrack
+                                ? () {
+                                    Navigator.of(context).pushNamed(
+                                      '/order/track',
+                                      arguments: {
+                                        'order_detail_id': product.orderDetailId,
+                                        'product_name': product.productName,
+                                      },
+                                    );
+                                  }
+                                : null,
+                            icon: const Icon(Icons.location_on_outlined, size: 18),
+                            label: const Text('Track'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryGreenColor,
+                              foregroundColor: Colors.white,
+                              disabledBackgroundColor:
+                                  AppColors.primaryGreenColor.withOpacity(0.4),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                                horizontal: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              elevation: 0,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -574,6 +684,101 @@ class _ProductLineItem extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+Color _statusColor(String status) {
+  final normalized = status.trim().toLowerCase();
+  if (normalized == 'delivered') return AppColors.primaryGreenColor;
+  if (normalized == 'cancelled' || normalized == 'canceled') {
+    return Colors.red.shade700;
+  }
+  if (normalized.contains('ship') || normalized.contains('dispatch')) {
+    return Colors.blue.shade700;
+  }
+  if (normalized.contains('pending') || normalized.contains('placed')) {
+    return Colors.orange.shade700;
+  }
+  return AppColors.primaryColor;
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({
+    required this.label,
+    required this.color,
+  });
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Chip(
+      avatar: Icon(Icons.local_shipping_outlined, size: 14, color: color),
+      label: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      backgroundColor: color.withOpacity(0.1),
+      side: BorderSide(color: color.withOpacity(0.2)),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+  }
+}
+
+class _DateChip extends StatelessWidget {
+  const _DateChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Chip(
+      avatar: const Icon(Icons.event_outlined, size: 14),
+      label: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      backgroundColor: AppColors.greyWhiteColor,
+      side: BorderSide(color: Colors.grey.shade200),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+  }
+}
+
+class _ReasonChip extends StatelessWidget {
+  const _ReasonChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Chip(
+      avatar: const Icon(Icons.info_outline, size: 14),
+      label: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      backgroundColor: const Color(0xffFEF3C7),
+      side: BorderSide(color: const Color(0xffFBBF24).withOpacity(0.35)),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }
 }
@@ -1199,6 +1404,9 @@ class _BillDetailsCard extends StatelessWidget {
       showDistance: false,
       summary: CartPriceSummaryModel(
         subtotal: double.tryParse(summary.subtotal) ?? 0,
+        totalMrp: double.tryParse(summary.subtotal) ?? 0,
+        totalSellingPrice: double.tryParse(summary.subtotal) ?? 0,
+        discount: 0,
         // distanceKm: 0,
         // distanceLabel: '',
         deliveryCharge: double.tryParse(summary.deliveryCharge) ?? 0,
@@ -1251,13 +1459,18 @@ class _AddressCard extends StatelessWidget {
   }
 }
 
-class _OrderMetaCard extends StatelessWidget {
-  const _OrderMetaCard({required this.order});
+class _PaymentMethodCard extends StatelessWidget {
+  const _PaymentMethodCard({required this.order});
 
   final OrderDetailModel order;
 
   @override
   Widget build(BuildContext context) {
+    final paymentMethod = order.paymentMethod.trim();
+    if (paymentMethod.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
       padding: const EdgeInsets.all(12),
@@ -1265,19 +1478,26 @@ class _OrderMetaCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Order Details',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-          const SizedBox(height: 8),
-          Text('Status: ${order.orderStatus}'),
-          // Text('Order ID: ${order.orderId}'),
-          if (order.paymentMethod.trim().isNotEmpty)
-            Text('Payment method: ${order.paymentMethod}'),
-        ],
+      child: RichText(
+        text: TextSpan(
+          style: DefaultTextStyle.of(context).style.copyWith(
+                fontSize: 15,
+                color: Colors.black87,
+              ),
+          children: [
+            const TextSpan(
+              text: 'Payment method: ',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            TextSpan(
+              text: paymentMethod,
+              style: const TextStyle(
+                fontWeight: FontWeight.normal,
+                color: Colors.black,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

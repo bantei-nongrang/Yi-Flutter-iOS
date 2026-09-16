@@ -16,4 +16,4 @@ const double kFrontPageCardWidth = 130;
 const double kFrontPageImageWidth = 120;
 const double kFrontPageImageHeight =
     kFrontPageImageWidth * (kLaravelProductImageHeight / kLaravelProductImageWidth);
-const double kFrontPageCardHeight = 276;
+const double kFrontPageCardHeight = 252;

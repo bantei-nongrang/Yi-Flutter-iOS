@@ -41,6 +41,9 @@ void main() async {
 
   final authTokenStorage = AuthTokenStorage();
   final savedSanctumToken = await authTokenStorage.readSanctumToken();
+  final launchRoute = _deepLinkLaunchRoute(
+    WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+  );
   var initialRoute = '/login';
 
   if (savedSanctumToken != null && savedSanctumToken.isNotEmpty) {
@@ -79,7 +82,29 @@ void main() async {
     }
   }
 
+  if (launchRoute != null) {
+    initialRoute = launchRoute;
+  }
+
   runApp(MainApp(initialRoute: initialRoute));
+}
+
+String? _deepLinkLaunchRoute(String routeName) {
+  final uri = Uri.tryParse(routeName);
+  if (uri == null) return null;
+
+  final isYiProductLink =
+      uri.scheme == 'yi' && uri.host == 'product' && uri.path == '/detail';
+  final isInternalProductRoute =
+      uri.scheme.isEmpty && uri.path == '/product/detail';
+  if (!isYiProductLink && !isInternalProductRoute) return null;
+
+  final productId = uri.queryParameters['productId'] ??
+      uri.queryParameters['product_id'] ??
+      uri.queryParameters['id'];
+  if (int.tryParse(productId ?? '') == null) return null;
+
+  return routeName;
 }
 
 class MainApp extends StatefulWidget {
@@ -108,7 +133,7 @@ class _MainAppState extends State<MainApp> {
     return ChangeNotifierProvider(
       create: (_) => CartProvider(),
       child: MaterialApp(
-        title: 'YÏ',
+        title: 'Yï',
         debugShowCheckedModeBanner: false,
         navigatorKey: NotificationService.instance.navigatorKey,
         navigatorObservers: [routeObserver],

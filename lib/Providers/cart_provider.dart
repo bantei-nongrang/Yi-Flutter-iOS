@@ -107,6 +107,36 @@ class CartProvider extends ChangeNotifier {
     return _items[key];
   }
 
+  CartItem? matchingItem({
+    required int productId,
+    int? variantId,
+    String? variantType,
+    String? size,
+  }) {
+    final exact = itemFor(
+      productId: productId,
+      variantId: variantId,
+      variantType: variantType,
+      size: size,
+    );
+    if (exact != null) return exact;
+
+    if (variantId != null && variantId > 0) {
+      for (final item in _items.values) {
+        if (item.productId == productId && item.variantId == variantId) {
+          return item;
+        }
+      }
+    }
+
+    final bySize = itemForProductAndSize(productId, size);
+    if (bySize != null) return bySize;
+
+    final matches = itemsForProduct(productId);
+    if (matches.length == 1) return matches.first;
+    return null;
+  }
+
   CartItem? itemForProduct(int productId) {
     final matches = itemsForProduct(productId);
     if (matches.length != 1) return null;

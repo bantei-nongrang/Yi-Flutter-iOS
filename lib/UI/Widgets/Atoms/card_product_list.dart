@@ -3,8 +3,8 @@ import 'package:yi_app/Models/front_page_product_model.dart';
 import 'package:yi_app/Models/product_detail_arguments.dart';
 import 'package:yi_app/product_image_constants.dart';
 
-import '../Atoms/add_to_cart_button.dart';
 import '../Organisms/product_description_modal_opener.dart';
+import 'add_to_cart_button.dart';
 
 class ProductCardForList extends StatelessWidget {
   const ProductCardForList({
@@ -18,18 +18,18 @@ class ProductCardForList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final productName = product?.productName ?? 'Amul Milk';
-    final imageUrl = product?.imageUrl;
-    final price = product?.price;
-    final mrp = product?.mrp;
+    final listedProduct = product;
+    final productName = listedProduct?.productName ?? 'Amul Milk';
+    final imageUrl = listedProduct?.imageUrl;
+    final price = listedProduct?.price;
+    final mrp = listedProduct?.mrp;
     final showMrp = mrp != null && mrp.isNotEmpty && mrp != price;
     final discountText = _discountText(price, mrp);
 
     return GestureDetector(
       onTap: () {
-        final product = this.product;
-        if (product != null) {
-          if (product.productId <= 0) {
+        if (listedProduct != null) {
+          if (listedProduct.productId <= 0) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('Product id missing. Please update the API.'),
@@ -41,11 +41,11 @@ class ProductCardForList extends StatelessWidget {
           Navigator.of(context).pushNamed(
             '/product/detail',
             arguments: ProductDetailArguments(
-              productId: product.productId,
+              productId: listedProduct.productId,
               productName: productName,
-              price: product.price,
+              price: listedProduct.price,
               imageUrl: imageUrl,
-              stock: product.stock,
+              stock: listedProduct.stock,
             ),
           );
           return;
@@ -89,98 +89,76 @@ class ProductCardForList extends StatelessWidget {
             Text(
               productName,
               maxLines: 1,
+              softWrap: false,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 4),
-            Wrap(
-              spacing: 6,
-              runSpacing: 2,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              alignment: WrapAlignment.spaceBetween,
+            Row(
               children: [
-                Text(
-                  price == null || price.isEmpty
-                      ? 'Price unavailable'
-                      : '\u20B9$price',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    price == null || price.isEmpty
+                        ? 'Price unavailable'
+                        : '\u20B9$price',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 if (showMrp)
-                  Text(
-                    '\u20B9$mrp',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      decoration: TextDecoration.lineThrough,
-                      color: Colors.grey.shade600,
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      '\u20B9$mrp',
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        decoration: TextDecoration.lineThrough,
+                        color: Colors.grey.shade600,
+                      ),
                     ),
                   ),
                 if (discountText != null)
-                  Text(
-                    discountText,
-                    softWrap: true,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: Colors.green.shade700,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                if (product == null)
-                  const Text(
-                    '300gms',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.black,
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      discountText,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Colors.green.shade700,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
               ],
             ),
-            if (product == null) ...[
-              const SizedBox(height: 2),
-              Row(
-                children: const [
-                  Text(
-                    '\u20B9100',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(width: 2),
-                  Text(
-                    '\u20B9120',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      decoration: TextDecoration.lineThrough,
-                      color: Colors.grey,
-                    ),
-                  ),
-                ],
+            const Spacer(),
+            if (listedProduct != null && listedProduct.productId > 0)
+              Align(
+                alignment: Alignment.centerRight,
+                child: buildAddToCartButton(
+                  productId: listedProduct.productId,
+                  productName: productName,
+                  price: listedProduct.price,
+                  variantId: listedProduct.variantId,
+                  variantType: listedProduct.variantType,
+                  imageUrl: imageUrl,
+                  stock: listedProduct.stock,
+                  size: listedProduct.size,
+                  compact: true,
+                ),
               ),
-            ],
-            Align(
-              alignment: Alignment.centerRight,
-              child: buildAddToCartButton(
-                productId: product?.productId ?? index + 1,
-                productName: productName,
-                price: product?.price ?? '100',
-                imageUrl: imageUrl,
-                stock: product?.stock,
-                size: product == null ? '300gms' : null,
-              ),
-            ),
           ],
         ),
       ),

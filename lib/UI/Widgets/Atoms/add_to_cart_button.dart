@@ -26,39 +26,22 @@ Widget buildAddToCartButton({
     builder: (context) {
       return Consumer<CartProvider>(
         builder: (context, cart, _) {
-          final hasStableVariantKey = variantId != null &&
-              variantType != null &&
-              variantType.trim().isNotEmpty;
           final normalizedSize = size?.trim();
-          final cartItem = hasStableVariantKey
-              ? cart.itemFor(
-                  productId: productId,
-                  variantId: variantId,
-                  variantType: variantType,
-                  size: normalizedSize,
-                )
-              : (normalizedSize != null && normalizedSize.isNotEmpty
-                  ? cart.itemForProductAndSize(productId, normalizedSize) ??
-                      cart.itemForProduct(productId)
-                  : cart.itemForProduct(productId));
-          final quantity = cartItem?.quantity ?? 0;
-          final canAddMore = hasStableVariantKey
-              ? cart.canAdd(
-                  productId: productId,
-                  variantId: variantId,
-                  variantType: variantType,
-                  size: normalizedSize,
-                  stock: stock,
-                )
-              : normalizedSize != null && normalizedSize.isNotEmpty
-                  ? cart.canAdd(
-                      productId: productId,
-                      size: normalizedSize,
-                      stock: stock,
-                    )
-                  : stock == null
-                      ? true
-                      : stock > quantity;
+          final cartItem = cart.matchingItem(
+            productId: productId,
+            variantId: variantId,
+            variantType: variantType,
+            size: normalizedSize,
+          );
+          final quantity =
+              cartItem?.quantity ?? cart.quantityForProduct(productId);
+          final canAddMore = cart.canAdd(
+            productId: productId,
+            variantId: cartItem?.variantId ?? variantId,
+            variantType: cartItem?.variantType ?? variantType,
+            size: cartItem?.size ?? normalizedSize,
+            stock: cartItem?.stock ?? stock,
+          );
 
           final stepperKey = ValueKey(
             'stepper-$productId-${variantId ?? 0}-${variantType ?? ''}-${normalizedSize ?? ''}',
@@ -67,54 +50,59 @@ Widget buildAddToCartButton({
             'add-$productId-${variantId ?? 0}-${variantType ?? ''}-${normalizedSize ?? ''}',
           );
 
-          return AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
-            child: quantity > 0 && cartItem != null
-                ? _QuantityStepper(
-                    key: stepperKey,
-                    quantity: quantity,
-                    canAddMore: canAddMore,
-                    isOutOfStock: isOutOfStock,
-                    compact: compact,
-                    onAdd: () async {
-                      await _handleAddToCart(
-                        context: context,
-                        productId: productId,
-                        productName: productName,
-                        price: price,
-                        variantId: variantId,
-                        variantType: variantType,
-                        imageUrl: imageUrl,
-                        stock: stock,
-                        size: normalizedSize,
-                      );
-                    },
-                    onRemove: () {
-                      _handleRemoveFromCart(
-                        context: context,
-                        cartItem: cartItem,
-                      );
-                    },
-                  )
-                : _AddButton(
-                    key: addButtonKey,
-                    isOutOfStock: isOutOfStock,
-                    canAddMore: canAddMore,
-                    compact: compact,
-                    onPressed: () async {
-                      await _handleAddToCart(
-                        context: context,
-                        productId: productId,
-                        productName: productName,
-                        price: price,
-                        variantId: variantId,
-                        variantType: variantType,
-                        imageUrl: imageUrl,
-                        stock: stock,
-                        size: normalizedSize,
-                      );
-                    },
-                  ),
+          return GestureDetector(
+            onTap: () {},
+            behavior: HitTestBehavior.opaque,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              child: quantity > 0
+                  ? _QuantityStepper(
+                      key: stepperKey,
+                      quantity: quantity,
+                      canAddMore: canAddMore,
+                      isOutOfStock: isOutOfStock,
+                      compact: compact,
+                      onAdd: () async {
+                        await _handleAddToCart(
+                          context: context,
+                          productId: productId,
+                          productName: productName,
+                          price: price,
+                          variantId: variantId,
+                          variantType: variantType,
+                          imageUrl: imageUrl,
+                          stock: stock,
+                          size: normalizedSize,
+                        );
+                      },
+                      onRemove: () {
+                        _handleRemoveFromCart(
+                          context: context,
+                          cartItem: cartItem,
+                          productId: productId,
+                        );
+                      },
+                    )
+                  : _AddButton(
+                      key: addButtonKey,
+                      isOutOfStock: isOutOfStock,
+                      canAddMore: canAddMore,
+                      compact: compact,
+                      onPressed: () async {
+                        await _handleAddToCart(
+                          context: context,
+                          productId: productId,
+                          productName: productName,
+                          price: price,
+                          variantId: variantId,
+                          variantType: variantType,
+                          imageUrl: imageUrl,
+                          stock: stock,
+                          size: normalizedSize,
+                        );
+                      },
+                    ),
+            ),
           );
         },
       );
@@ -166,6 +154,19 @@ Future<void> _handleAddToCart({
       return;
     }
 
+    if (!context.mounted) return;
+    final cart = context.read<CartProvider>();
+    cart.addItem(
+      productId: productId,
+      productName: productName,
+      price: resolvedVariant.price,
+      variantId: resolvedVariant.id,
+      variantType: resolvedVariant.type,
+      imageUrl: imageUrl,
+      stock: resolvedVariant.stock ?? stock,
+      size: resolvedVariant.size ?? size,
+    );
+
     await CartApiService().addItem(
       sanctumToken: token,
       productId: productId,
@@ -188,6 +189,13 @@ Future<void> _handleAddToCart({
       gravity: ToastGravity.BOTTOM,
     );
   } on DioException catch (exception) {
+    if (context.mounted) {
+      try {
+        await context.read<CartProvider>().syncFromServer(
+              sanctumToken: token,
+            );
+      } catch (_) {}
+    }
     final message = exception.response?.data is Map
         ? exception.response?.data['message']?.toString()
         : null;
@@ -202,6 +210,13 @@ Future<void> _handleAddToCart({
       gravity: ToastGravity.BOTTOM,
     );
   } catch (_) {
+    if (context.mounted) {
+      try {
+        await context.read<CartProvider>().syncFromServer(
+              sanctumToken: token,
+            );
+      } catch (_) {}
+    }
     Fluttertoast.showToast(
       msg: 'Could not add item to cart',
       backgroundColor: Colors.white,
@@ -214,14 +229,17 @@ Future<void> _handleAddToCart({
 Future<void> _handleRemoveFromCart({
   required BuildContext context,
   required CartItem? cartItem,
+  required int productId,
 }) async {
-  final item = cartItem;
+  final cart = context.read<CartProvider>();
+  final item = cartItem ??
+      (cart.itemsForProduct(productId).isNotEmpty
+          ? cart.itemsForProduct(productId).first
+          : null);
   if (item == null) return;
-
   final token = await AuthTokenStorage().readSanctumToken();
   if (token == null || token.isEmpty) return;
 
-  final cart = context.read<CartProvider>();
   final currentQuantity = item.quantity;
 
   if (currentQuantity <= 1) {
@@ -446,10 +464,6 @@ Future<_ResolvedCartVariant?> _resolveCartVariant({
   final primaryVariant = detail.primaryVariant;
   if (primaryVariant == null || primaryVariant.id <= 0) return null;
 
-  if ((size == null || size.trim().isEmpty) && _requiresSizeSelection(detail)) {
-    return null;
-  }
-
   return _ResolvedCartVariant(
     id: primaryVariant.id,
     type: primaryVariant.type == ProductDetailVariantType.fashion
@@ -463,26 +477,6 @@ Future<_ResolvedCartVariant?> _resolveCartVariant({
         ? primaryVariant.cartSizeLabel
         : size,
   );
-}
-
-bool _requiresSizeSelection(ProductDetailModel detail) {
-  if (detail.variants.length > 1) {
-    return true;
-  }
-
-  final size = detail.size.trim();
-  if (size.isEmpty) return false;
-
-  return _parseSizes(size).length > 1;
-}
-
-List<String> _parseSizes(String rawSize) {
-  return rawSize
-      .split(RegExp(r'[,/|;]'))
-      .map((value) => value.trim())
-      .where((value) => value.isNotEmpty)
-      .toSet()
-      .toList();
 }
 
 class _ResolvedCartVariant {

@@ -36,6 +36,7 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
   bool _isLoading = true;
   bool _isUpdatingCart = false;
   String? _errorMessage;
+  String? _emptyStateLogoUrl;
   CartSummaryModel? _summary;
   late UserAddress _address;
 
@@ -50,6 +51,7 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _emptyStateLogoUrl = null;
     });
 
     try {
@@ -57,30 +59,42 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
       if (token == null || token.isEmpty) {
         throw StateError('Please login to view cart.');
       }
-      final addressBookId = _address.id;
-      if (addressBookId == null) {
-        throw StateError('Selected address is missing an id.');
-      }
 
       final summary = await _cartApiService.fetchSummary(
         sanctumToken: token,
-        addressBookId: addressBookId,
+        addressBookId: _address.id,
       );
 
       if (!mounted) return;
       setState(() {
         _summary = summary;
+        _emptyStateLogoUrl = summary.emptyLogoUrl;
+        if (summary.deliveryAddress != null) {
+          _address = summary.deliveryAddress!;
+        }
       });
     } on DioException catch (exception) {
       if (!mounted) return;
       final message = exception.response?.data is Map
           ? exception.response?.data['message']?.toString()
           : null;
+      final logoUrl = exception.response?.data is Map
+          ? exception.response?.data['logo']?.toString()
+          : null;
       final statusCode = exception.response?.statusCode;
+      final isBasketEmpty = statusCode == 400 &&
+          (message?.toLowerCase().contains('basket is empty') == true ||
+              logoUrl != null);
       setState(() {
-        _errorMessage = statusCode == 401 || statusCode == 403
-            ? 'Session expired. Please login again.'
-            : message ?? 'Could not load cart.';
+        if (isBasketEmpty) {
+          _errorMessage = null;
+          _emptyStateLogoUrl = logoUrl;
+          _summary = null;
+        } else {
+          _errorMessage = statusCode == 401 || statusCode == 403
+              ? 'Session expired. Please login again.'
+              : message ?? 'Could not load cart.';
+        }
       });
     } catch (exception) {
       if (!mounted) return;
@@ -175,8 +189,7 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
 
   Future<void> _continueToPayment() async {
     final summary = _summary;
-    if (summary == null || summary.items.isEmpty) {
-      _showMessage('Your cart is empty.');
+    if (summary == null || summary.items.isEmpty || !summary.hasCharges) {
       return;
     }
 
@@ -248,58 +261,99 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
     );
   }
 
+  String _formatCurrency(double amount) {
+    final normalized = amount == amount.roundToDouble()
+        ? amount.toStringAsFixed(0)
+        : amount.toStringAsFixed(2);
+    return '₹$normalized';
+  }
+
   @override
   Widget build(BuildContext context) {
     final summary = _summary;
     final cartItems = summary?.items ?? const <CartSummaryItemModel>[];
+    final priceSummary = summary?.summary;
+    final mrpTotal = priceSummary?.totalMrp ??
+        _cartMrpTotal(cartItems, priceSummary?.subtotal ?? 0);
+    final savings = priceSummary?.discount ??
+        _cartSavings(cartItems, priceSummary?.subtotal ?? 0);
     final hasOutOfStockItems =
         cartItems.any((item) => item.stock != null && item.stock! <= 0);
+    final showFooter = !_isLoading &&
+        _errorMessage == null &&
+        cartItems.isNotEmpty &&
+        priceSummary != null;
 
     return Scaffold(
       backgroundColor: AppColors.greyWhiteColor,
       appBar: AppBar(
         title: const Text('Cart Review'),
       ),
+      bottomNavigationBar: showFooter
+          ? _CartReviewFooter(
+              grandTotal: priceSummary.grandTotal,
+              mrpTotal: mrpTotal,
+              savings: savings,
+              formatCurrency: _formatCurrency,
+              onContinue: _continueToPayment,
+              isDisabled: hasOutOfStockItems,
+            )
+          : null,
       body: RefreshIndicator(
         onRefresh: _loadSummary,
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          physics: const AlwaysScrollableScrollPhysics(),
           children: [
+            _SelectedAddressSummary(
+              address: _address,
+              onChange: _changeAddress,
+            ),
+            const SizedBox(height: 10),
             if (_isLoading)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 32),
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (_errorMessage != null)
-              SizedBox(
-                height: MediaQuery.sizeOf(context).height * 0.65,
-                child: Center(
-                  child: _MessageCard(
-                    message: _errorMessage!,
-                  ),
-                ),
+              _MessageCard(
+                message: _errorMessage!,
+                actionLabel: 'Retry',
+                onAction: _loadSummary,
               )
             else if (cartItems.isEmpty)
               SizedBox(
-                height: MediaQuery.sizeOf(context).height * 0.65,
-                child: const Center(
-                  child: _EmptyCartState(),
+                height: MediaQuery.sizeOf(context).height * 0.55,
+                child: Center(
+                  child: _EmptyCartState(
+                    logoUrl: _emptyStateLogoUrl,
+                  ),
                 ),
               )
             else ...[
-              _SelectedAddressSummary(
-                address: _address,
-                onChange: _changeAddress,
-              ),
-              const SizedBox(height: 10),
               _CartItemsList(
                 summary: summary!,
                 isUpdating: _isUpdatingCart,
                 onIncrement: (item) => _updateQuantity(item, item.quantity + 1),
                 onDecrement: (item) => _updateQuantity(item, item.quantity - 1),
               ),
+              if (summary.message != null &&
+                  summary.message!.trim().isNotEmpty &&
+                  !summary.hasCharges)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: _MessageCard(
+                    message: summary.message!,
+                    actionLabel: 'Add address',
+                    onAction: _changeAddress,
+                  ),
+                ),
               const ApplyCouponOnCartCard(),
-              CartPriceDetailWidget(summary: summary.summary),
+              if (priceSummary != null)
+                CartPriceDetailWidget(
+                  summary: priceSummary,
+                  items: cartItems,
+                ),
               if (hasOutOfStockItems)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
@@ -308,23 +362,134 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
                   ),
                 ),
               const CancellationPolicyCard(),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                color: Colors.white,
-                child: ElevatedButton(
-                  onPressed: hasOutOfStockItems ? null : _continueToPayment,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryGreenColor,
-                    foregroundColor: Colors.white,
+              if (showFooter) const SizedBox(height: 16),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+double _cartMrpTotal(
+  List<CartSummaryItemModel> items,
+  double fallbackSubtotal,
+) {
+  final total = items.fold<double>(0, (sum, item) => sum + item.totalMrp);
+  return total > 0 ? total : fallbackSubtotal;
+}
+
+double _cartSavings(
+  List<CartSummaryItemModel> items,
+  double fallbackSubtotal,
+) {
+  final productDiscount =
+      items.fold<double>(0, (sum, item) => sum + item.discount);
+  if (productDiscount > 0) return productDiscount;
+
+  final mrpTotal = _cartMrpTotal(items, fallbackSubtotal);
+  return mrpTotal > fallbackSubtotal ? mrpTotal - fallbackSubtotal : 0;
+}
+
+class _CartReviewFooter extends StatelessWidget {
+  const _CartReviewFooter({
+    required this.grandTotal,
+    required this.mrpTotal,
+    required this.savings,
+    required this.formatCurrency,
+    required this.onContinue,
+    required this.isDisabled,
+  });
+
+  final double grandTotal;
+  final double mrpTotal;
+  final double savings;
+  final String Function(double amount) formatCurrency;
+  final VoidCallback onContinue;
+  final bool isDisabled;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 8,
+              offset: const Offset(0, -2),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        formatCurrency(grandTotal),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (mrpTotal > grandTotal)
+                        Text(
+                          formatCurrency(mrpTotal),
+                          style: TextStyle(
+                            color: Colors.grey.shade600,
+                            decoration: TextDecoration.lineThrough,
+                          ),
+                        ),
+                    ],
                   ),
-                  child: Text(
-                    hasOutOfStockItems ? 'Out of stock' : 'Continue',
+                  const SizedBox(height: 2),
+                  Text(
+                    savings > 0
+                        ? 'You save ${formatCurrency(savings)}'
+                        : 'Grand Total',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: savings > 0 ? Colors.green : Colors.grey.shade600,
+                      fontWeight:
+                          savings > 0 ? FontWeight.w700 : FontWeight.normal,
+                    ),
                   ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            ElevatedButton(
+              onPressed: isDisabled ? null : onContinue,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryGreenColor,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: Colors.grey.shade300,
+                disabledForegroundColor: Colors.grey.shade600,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 28,
+                  vertical: 14,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
                 ),
               ),
-              const SizedBox(height: 24),
-            ],
+              child: Text(
+                isDisabled ? 'Out of stock' : 'Continue',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -347,7 +512,6 @@ class _SelectedAddressSummary extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       color: Colors.white,
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(Icons.home_filled, color: Colors.black),
           const SizedBox(width: 12),
@@ -369,7 +533,6 @@ class _SelectedAddressSummary extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
           TextButton(
             onPressed: onChange,
             child: const Text('Change'),
@@ -396,22 +559,40 @@ class _CartItemsList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5),
-      color: Colors.white,
+      margin: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+      ),
       child: Stack(
         children: [
-          ListView.builder(
-            itemCount: summary.items.length,
-            physics: const NeverScrollableScrollPhysics(),
-            shrinkWrap: true,
-            itemBuilder: (BuildContext context, int index) {
-              final item = summary.items[index];
-              return CartProductCard(
-                summaryItem: item,
-                onIncrement: () => onIncrement(item),
-                onDecrement: () => onDecrement(item),
-              );
-            },
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Your Items',
+                style: TextStyle(
+                  color: Colors.black,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ListView.builder(
+                itemCount: summary.items.length,
+                physics: const NeverScrollableScrollPhysics(),
+                shrinkWrap: true,
+                itemBuilder: (BuildContext context, int index) {
+                  final item = summary.items[index];
+                  return CartProductCard(
+                    summaryItem: item,
+                    onIncrement: () => onIncrement(item),
+                    onDecrement: () => onDecrement(item),
+                  );
+                },
+              ),
+            ],
           ),
           if (isUpdating)
             const Positioned.fill(
@@ -429,9 +610,13 @@ class _CartItemsList extends StatelessWidget {
 class _MessageCard extends StatelessWidget {
   const _MessageCard({
     required this.message,
+    this.actionLabel,
+    this.onAction,
   });
 
   final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -439,55 +624,72 @@ class _MessageCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 16),
       color: Colors.white,
       alignment: Alignment.center,
-      child: Text(
-        message,
-        textAlign: TextAlign.center,
+      child: Column(
+        children: [
+          Text(
+            message,
+            textAlign: TextAlign.center,
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: onAction,
+              child: Text(actionLabel!),
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
 class _EmptyCartState extends StatelessWidget {
-  const _EmptyCartState();
+  const _EmptyCartState({this.logoUrl});
+
+  final String? logoUrl;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.remove_shopping_cart_outlined,
-            size: 72,
-            color: Colors.black38,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (logoUrl != null && logoUrl!.trim().isNotEmpty)
+          Image.network(
+            logoUrl!,
+            width: 96,
+            height: 96,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => _fallbackIcon(),
+          )
+        else
+          _fallbackIcon(),
+        const SizedBox(height: 18),
+        const Text(
+          'Basket is Empty',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'Your cart is empty',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'The items you add will be shown here',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 14,
+            color: Colors.grey.shade600,
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Add a few items to get started.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey.shade600,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
+    );
+  }
+
+  Widget _fallbackIcon() {
+    return Icon(
+      Icons.shopping_bag_outlined,
+      size: 84,
+      color: AppColors.primaryGreenColor,
     );
   }
 }

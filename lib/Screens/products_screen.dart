@@ -10,10 +10,12 @@ class ProductsScreen extends StatefulWidget {
     super.key,
     required this.categoryId,
     required this.categoryName,
+    this.initialSubCategoryId,
   });
 
   final int categoryId;
   final String categoryName;
+  final int? initialSubCategoryId;
 
   @override
   State<ProductsScreen> createState() => _ProductsScreenState();
@@ -21,6 +23,12 @@ class ProductsScreen extends StatefulWidget {
 
 class _ProductsScreenState extends State<ProductsScreen> {
   int? _selectedSubCategoryId;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedSubCategoryId = widget.initialSubCategoryId;
+  }
 
   void _selectSubCategory(int subCategoryId) {
     if (_selectedSubCategoryId == subCategoryId) return;
@@ -31,6 +39,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final showSubCategoryList = widget.categoryId > 0;
+
     return Scaffold(
       backgroundColor: AppColors.greyWhiteColor,
       appBar: AppBar(
@@ -51,30 +61,33 @@ class _ProductsScreenState extends State<ProductsScreen> {
         children: [
           Row(
             children: [
-              Expanded(
-                flex: 1,
-                child: Container(
-                  color: Colors.white,
-                  height: MediaQuery.of(context).size.height,
-                  child: SubCategoryList(
-                    categoryId: widget.categoryId,
-                    onSubCategorySelected: (subCategory) {
-                      _selectSubCategory(subCategory.id);
-                    },
+              if (showSubCategoryList) ...[
+                Expanded(
+                  flex: 1,
+                  child: Container(
+                    color: Colors.white,
+                    height: MediaQuery.of(context).size.height,
+                    child: SubCategoryList(
+                      categoryId: widget.categoryId,
+                      onSubCategorySelected: (subCategory) {
+                        _selectSubCategory(subCategory.id);
+                      },
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(
-                width: 10,
-              ),
+                const SizedBox(
+                  width: 10,
+                ),
+              ],
               Expanded(
-                flex: 4,
+                flex: showSubCategoryList ? 4 : 1,
                 child: Container(
                   margin: const EdgeInsets.symmetric(vertical: 10),
                   height: MediaQuery.of(context).size.height,
                   child: ProductsGrid(
                     subCategoryId: _selectedSubCategoryId,
                     categoryName: widget.categoryName,
+                    hasSubCategoryRail: showSubCategoryList,
                   ),
                 ),
               ),

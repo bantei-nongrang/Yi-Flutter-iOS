@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:location/location.dart' as location_package;
 import 'package:yi_app/app_colors.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class HomeScreenAppBar extends StatelessWidget {
   const HomeScreenAppBar({super.key});
@@ -10,7 +11,7 @@ class HomeScreenAppBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return SliverToBoxAdapter(
       child: Container(
-        height: 104,
+        height: 108,
         color: Colors.white,
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
         child: Row(
@@ -143,7 +144,8 @@ class _HomeHeaderCopyState extends State<_HomeHeaderCopy> {
 
       _setLocationMessage(
         title: title.isEmpty ? 'Current location detected' : title,
-        subtitle: subtitle.isEmpty ? 'Fresh groceries delivered fast' : subtitle,
+        subtitle:
+            subtitle.isEmpty ? 'Fresh groceries delivered fast' : subtitle,
       );
     } catch (_) {
       _setLocationMessage(
@@ -179,16 +181,8 @@ class _HomeHeaderCopyState extends State<_HomeHeaderCopy> {
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'YÏ',
-          maxLines: 1,
-          style: TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.w800,
-            fontSize: 24,
-          ),
-        ),
-        const SizedBox(height: 2),
+        const _HomeAppLogo(),
+        const SizedBox(height: 3),
         InkWell(
           onTap: _isLoadingLocation ? null : _detectCurrentLocation,
           borderRadius: BorderRadius.circular(6),
@@ -236,6 +230,23 @@ class _HomeHeaderCopyState extends State<_HomeHeaderCopy> {
           style: const TextStyle(color: Colors.black54, fontSize: 13),
         ),
       ],
+    );
+  }
+}
+
+class _HomeAppLogo extends StatelessWidget {
+  const _HomeAppLogo();
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      'Yï',
+      style: GoogleFonts.spaceMono(
+        fontSize: 27,
+        fontWeight: FontWeight.w600,
+        color: Colors.black,
+        height: 0.9,
+      ),
     );
   }
 }

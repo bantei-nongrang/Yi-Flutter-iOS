@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:yi_app/Models/product_list_item_model.dart';
 import 'package:yi_app/Services/product_api_service.dart';
-import 'package:yi_app/product_image_constants.dart';
 
 import '../Atoms/card_product.dart';
 
@@ -10,10 +9,12 @@ class ProductsGrid extends StatefulWidget {
     super.key,
     required this.subCategoryId,
     required this.categoryName,
+    this.hasSubCategoryRail = false,
   });
 
   final int? subCategoryId;
   final String categoryName;
+  final bool hasSubCategoryRail;
 
   @override
   State<ProductsGrid> createState() => _ProductsGridState();
@@ -89,43 +90,58 @@ class _ProductsGridState extends State<ProductsGrid> {
           return const Center(child: Text('No products found'));
         }
 
-        final screenWidth = MediaQuery.sizeOf(context).width;
-        const horizontalPadding = 8.0;
-        const gridSpacing = 8.0;
-        final cardWidth =
-            (screenWidth - horizontalPadding - horizontalPadding - gridSpacing) /
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth = constraints.maxWidth.isFinite
+                ? constraints.maxWidth
+                : MediaQuery.sizeOf(context).width;
+            const horizontalPadding = 8.0;
+            const gridSpacing = 8.0;
+            final cardWidth = (availableWidth -
+                    horizontalPadding -
+                    horizontalPadding -
+                    gridSpacing) /
                 2;
-        const textSectionHeight = 80.0;
-        final imageHeight = productImageHeightForWidth(cardWidth);
-        final childAspectRatio = cardWidth / (imageHeight + textSectionHeight);
+            final textSectionHeight =
+                widget.hasSubCategoryRail ? 72.0 : 76.0;
+            final imageHeight = cardWidth / 1.05;
+            final childAspectRatio =
+                cardWidth / (imageHeight + textSectionHeight);
 
-        return CustomScrollView(
-          shrinkWrap: true,
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: gridSpacing,
-                crossAxisSpacing: gridSpacing,
-                childAspectRatio: childAspectRatio,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (BuildContext context, int index) {
-                  if (index == products.length) {
-                    return const SizedBox(height: 50);
-                  }
+            return CustomScrollView(
+              shrinkWrap: true,
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: horizontalPadding,
+                  ),
+                  sliver: SliverGrid(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: gridSpacing,
+                      crossAxisSpacing: gridSpacing,
+                      childAspectRatio: childAspectRatio,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (BuildContext context, int index) {
+                        if (index == products.length) {
+                          return const SizedBox(height: 50);
+                        }
 
-                  return ProductCard(
-                    product: products[index],
-                    showSize: _isClothesCategory(widget.categoryName),
-                    compact: true,
-                  );
-                },
-                childCount: products.length + 1,
-              ),
-            ),
-          ],
+                        return ProductCard(
+                          product: products[index],
+                          showSize: _isClothesCategory(widget.categoryName),
+                          compact: true,
+                        );
+                      },
+                      childCount: products.length + 1,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         );
       },
     );
