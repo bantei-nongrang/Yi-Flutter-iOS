@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:yi_app/Models/product_list_item_model.dart';
@@ -76,7 +75,8 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
 
       setState(() {
         _products = sortedProducts;
-        _suggestions = query.isEmpty ? const [] : sortedProducts.take(5).toList();
+        _suggestions =
+            query.isEmpty ? const [] : sortedProducts.take(5).toList();
         _isLoading = false;
       });
     } catch (error) {
@@ -186,6 +186,14 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
     _loadProducts();
   }
 
+  void _acceptInlineSuggestion(String value) {
+    _searchController.text = value;
+    _searchController.selection = TextSelection.collapsed(
+      offset: value.length,
+    );
+    _submitSearch(value);
+  }
+
   void _addRecentSearch(String value) {
     final normalized = value.trim();
     if (normalized.isEmpty) return;
@@ -228,11 +236,25 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
     }
   }
 
+  String? get _inlineSuggestion {
+    final query = _searchController.text.trim();
+    if (query.isEmpty || _suggestions.isEmpty) return null;
+
+    final lowerQuery = query.toLowerCase();
+    for (final product in _suggestions) {
+      final name = product.productName.trim();
+      if (name.length <= query.length) continue;
+      if (name.toLowerCase().startsWith(lowerQuery)) return name;
+    }
+
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final query = _searchController.text.trim();
     const searchCardHeight = 250.0;
-    final showSuggestions = query.isNotEmpty && _suggestions.isNotEmpty;
+    final inlineSuggestion = _inlineSuggestion;
     final showRecentSearches = query.isEmpty && _recentSearches.isNotEmpty;
 
     return Scaffold(
@@ -244,29 +266,29 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
             icon: const Icon(Icons.sort),
             onSelected: _setSort,
             itemBuilder: (context) => [
-              PopupMenuItem(
+              const PopupMenuItem(
                 value: _latest,
-                child: const Text('Latest'),
+                child: Text('Latest'),
               ),
-              PopupMenuItem(
+              const PopupMenuItem(
                 value: _oldest,
-                child: const Text('Oldest'),
+                child: Text('Oldest'),
               ),
-              PopupMenuItem(
+              const PopupMenuItem(
                 value: _priceLowHigh,
-                child: const Text('Price: Low to High'),
+                child: Text('Price: Low to High'),
               ),
-              PopupMenuItem(
+              const PopupMenuItem(
                 value: _priceHighLow,
-                child: const Text('Price: High to Low'),
+                child: Text('Price: High to Low'),
               ),
-              PopupMenuItem(
+              const PopupMenuItem(
                 value: _nameAsc,
-                child: const Text('Name: A to Z'),
+                child: Text('Name: A to Z'),
               ),
-              PopupMenuItem(
+              const PopupMenuItem(
                 value: _nameDesc,
-                child: const Text('Name: Z to A'),
+                child: Text('Name: Z to A'),
               ),
             ],
           ),
@@ -299,38 +321,89 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                         ),
                       ],
                     ),
-                    child: TextField(
-                      autofocus: true,
-                      controller: _searchController,
-                      textInputAction: TextInputAction.search,
-                      onChanged: _onQueryChanged,
-                      onSubmitted: _submitSearch,
-                      decoration: InputDecoration(
-                        hintText: 'Search for milk, bread, chips...',
-                        hintStyle: TextStyle(
-                          color: Colors.grey.shade500,
-                          fontSize: 14,
-                        ),
-                        prefixIcon: Icon(
-                          Icons.search,
-                          color: Colors.grey.shade600,
-                        ),
-                        suffixIcon: _searchController.text.isEmpty
-                            ? null
-                            : IconButton(
-                                icon: const Icon(Icons.clear),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() {});
-                                  _loadProducts();
-                                },
+                    child: Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [
+                        if (inlineSuggestion != null)
+                          IgnorePointer(
+                            child: Padding(
+                              padding: const EdgeInsets.only(
+                                left: 64,
+                                right: 86,
                               ),
-                        border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: query,
+                                      style: const TextStyle(
+                                        color: Colors.transparent,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: inlineSuggestion.substring(
+                                        query.length,
+                                      ),
+                                      style: TextStyle(
+                                        color: Colors.grey.shade400,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.clip,
+                                style: const TextStyle(fontSize: 16),
+                              ),
+                            ),
+                          ),
+                        TextField(
+                          autofocus: true,
+                          controller: _searchController,
+                          textInputAction: TextInputAction.search,
+                          onChanged: _onQueryChanged,
+                          onSubmitted: _submitSearch,
+                          decoration: InputDecoration(
+                            hintText: 'Search for milk, bread, chips...',
+                            hintStyle: TextStyle(
+                              color: Colors.grey.shade500,
+                              fontSize: 14,
+                            ),
+                            prefixIcon: Icon(
+                              Icons.search,
+                              color: Colors.grey.shade600,
+                            ),
+                            suffixIcon: _searchController.text.isEmpty
+                                ? null
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (inlineSuggestion != null)
+                                        IconButton(
+                                          tooltip: 'Use suggestion',
+                                          icon: const Icon(Icons.north_east),
+                                          onPressed: () =>
+                                              _acceptInlineSuggestion(
+                                            inlineSuggestion,
+                                          ),
+                                        ),
+                                      IconButton(
+                                        icon: const Icon(Icons.clear),
+                                        onPressed: () {
+                                          _searchController.clear();
+                                          setState(() {});
+                                          _loadProducts();
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                            border: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
@@ -367,34 +440,6 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                   ),
                 ),
               ),
-              if (showSuggestions)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: math.min(
-                          380.0,
-                          MediaQuery.sizeOf(context).height * 0.46,
-                        ),
-                      ),
-                      child: _SuggestionPanel(
-                        suggestions: _suggestions,
-                        query: query,
-                        onTapSuggestion: (product) {
-                          _searchController.text = product.productName;
-                          _searchController.selection =
-                              TextSelection.collapsed(
-                            offset: product.productName.length,
-                          );
-                          _addRecentSearch(product.productName);
-                          FocusScope.of(context).unfocus();
-                          _loadProducts();
-                        },
-                      ),
-                    ),
-                  ),
-                ),
               if (showRecentSearches)
                 SliverToBoxAdapter(
                   child: Padding(
@@ -454,7 +499,8 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
                   sliver: SliverGrid(
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
                       mainAxisSpacing: 8,
                       crossAxisSpacing: 8,
@@ -480,237 +526,6 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
   }
 }
 
-class _SuggestionPanel extends StatelessWidget {
-  const _SuggestionPanel({
-    required this.suggestions,
-    required this.query,
-    required this.onTapSuggestion,
-  });
-
-  final List<ProductListItemModel> suggestions;
-  final String query;
-  final ValueChanged<ProductListItemModel> onTapSuggestion;
-
-  @override
-  Widget build(BuildContext context) {
-    final visibleSuggestions = suggestions.take(5).toList(growable: false);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xffE6E8EE)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 24,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-              decoration: const BoxDecoration(
-                color: Color(0xffFAFBFD),
-                border: Border(
-                  bottom: BorderSide(color: Color(0xffECEFF4)),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    height: 30,
-                    width: 30,
-                    decoration: BoxDecoration(
-                      color: const Color(0xffF2F5F9),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.trending_up, size: 18),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text(
-                      'Top matches',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '${visibleSuggestions.length}',
-                    style: TextStyle(
-                      color: Colors.grey.shade600,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (visibleSuggestions.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(
-                  child: Text(
-                    'No suggestions yet',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ),
-              )
-            else if (visibleSuggestions.length == 1)
-              ListView.separated(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: visibleSuggestions.length,
-                separatorBuilder: (context, index) => const Divider(
-                  height: 1,
-                  indent: 72,
-                  endIndent: 16,
-                  color: Color(0xffECEFF4),
-                ),
-                itemBuilder: (context, index) {
-                  final product = visibleSuggestions[index];
-                  return InkWell(
-                    onTap: () => onTapSuggestion(product),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      child: Row(
-                        children: [
-                          _SuggestionThumb(imageUrl: product.imageUrl),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _SuggestionTitle(
-                                  text: product.productName,
-                                  query: query,
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  product.brandName.isNotEmpty
-                                      ? '${product.brandName}${product.sellingPrice.isNotEmpty ? '  -  \u20B9${product.sellingPrice}' : ''}'
-                                      : (product.sellingPrice.isNotEmpty
-                                          ? '\u20B9${product.sellingPrice}'
-                                          : 'Tap to search'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: Colors.grey.shade600,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Container(
-                            height: 32,
-                            width: 32,
-                            decoration: BoxDecoration(
-                              color: const Color(0xffF2F5F9),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(
-                              Icons.north_east,
-                              size: 16,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              )
-              else
-              Expanded(
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  itemCount: visibleSuggestions.length,
-                  separatorBuilder: (context, index) => const Divider(
-                    height: 1,
-                    indent: 72,
-                    endIndent: 16,
-                    color: Color(0xffECEFF4),
-                  ),
-                  itemBuilder: (context, index) {
-                    final product = visibleSuggestions[index];
-                    return InkWell(
-                      onTap: () => onTapSuggestion(product),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        child: Row(
-                          children: [
-                            _SuggestionThumb(imageUrl: product.imageUrl),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _SuggestionTitle(
-                                    text: product.productName,
-                                    query: query,
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    product.brandName.isNotEmpty
-                                        ? '${product.brandName}${product.sellingPrice.isNotEmpty ? '  -  \u20B9${product.sellingPrice}' : ''}'
-                                        : (product.sellingPrice.isNotEmpty
-                                            ? '\u20B9${product.sellingPrice}'
-                                            : 'Tap to search'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: Colors.grey.shade600,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Container(
-                              height: 32,
-                              width: 32,
-                              decoration: BoxDecoration(
-                                color: const Color(0xffF2F5F9),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(
-                                Icons.north_east,
-                                size: 16,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _RecentSearchPanel extends StatelessWidget {
   const _RecentSearchPanel({
     required this.items,
@@ -727,7 +542,6 @@ class _RecentSearchPanel extends StatelessWidget {
     return Material(
       color: Colors.white,
       elevation: 0,
-      borderRadius: BorderRadius.circular(18),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: const BorderSide(color: Color(0xffE6E8EE)),
@@ -772,97 +586,6 @@ class _RecentSearchPanel extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _SuggestionTitle extends StatelessWidget {
-  const _SuggestionTitle({
-    required this.text,
-    required this.query,
-  });
-
-  final String text;
-  final String query;
-
-  @override
-  Widget build(BuildContext context) {
-    if (query.isEmpty) {
-      return Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      );
-    }
-
-    final lowerText = text.toLowerCase();
-    final lowerQuery = query.toLowerCase();
-    final matchIndex = lowerText.indexOf(lowerQuery);
-
-    if (matchIndex < 0) {
-      return Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      );
-    }
-
-    final before = text.substring(0, matchIndex);
-    final match = text.substring(matchIndex, matchIndex + query.length);
-    final after = text.substring(matchIndex + query.length);
-
-    return RichText(
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      text: TextSpan(
-        style: DefaultTextStyle.of(context).style.copyWith(
-              fontWeight: FontWeight.w600,
-              color: Colors.black,
-            ),
-        children: [
-          TextSpan(text: before),
-          TextSpan(
-            text: match,
-            style: const TextStyle(fontWeight: FontWeight.w800),
-          ),
-          TextSpan(text: after),
-        ],
-      ),
-    );
-  }
-}
-
-class _SuggestionThumb extends StatelessWidget {
-  const _SuggestionThumb({required this.imageUrl});
-
-  final String? imageUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    final url = imageUrl;
-    if (url == null || url.isEmpty) {
-      return const CircleAvatar(
-        backgroundColor: Color(0xffEEF5FF),
-        child: Icon(Icons.image_not_supported_outlined, size: 18),
-      );
-    }
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: Image.network(
-        url,
-        width: 40,
-        height: 40,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) {
-          return const CircleAvatar(
-            backgroundColor: Color(0xffEEF5FF),
-            child: Icon(Icons.image_not_supported_outlined, size: 18),
-          );
-        },
       ),
     );
   }

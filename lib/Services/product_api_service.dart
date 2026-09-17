@@ -9,10 +9,16 @@ class ProductApiService {
   final Dio _dio;
 
   Future<List<ProductListItemModel>> fetchProductsBySubCategory(
-    int subCategoryId,
-  ) async {
+    int subCategoryId, {
+    String? sortBy,
+    int? brandId,
+  }) async {
     final response = await _dio.get(
       '${AuthApiService.apiBaseUrl}/subcategories/$subCategoryId/products',
+      queryParameters: {
+        if (sortBy != null && sortBy.isNotEmpty) 'sort_by': sortBy,
+        if (brandId != null && brandId > 0) 'brand_id': brandId,
+      },
       options: _jsonOptions(),
     );
 
@@ -130,7 +136,9 @@ class ProductApiService {
 
   List<ProductListItemModel> _readProducts(dynamic responseData) {
     final productsData = responseData is Map
-        ? responseData['data'] ?? responseData['products'] ?? responseData['items']
+        ? responseData['data'] ??
+            responseData['products'] ??
+            responseData['items']
         : responseData;
 
     if (productsData is! List) {
@@ -152,7 +160,8 @@ extension _ListLetExtension<T> on List<T> {
   R let<R>(R Function(List<T> value) transform) => transform(this);
 }
 
-List<ProductListItemModel> _dedupeProducts(List<ProductListItemModel> products) {
+List<ProductListItemModel> _dedupeProducts(
+    List<ProductListItemModel> products) {
   final seen = <String>{};
   final unique = <ProductListItemModel>[];
 

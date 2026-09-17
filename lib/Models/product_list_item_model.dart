@@ -9,6 +9,7 @@ class ProductListItemModel {
     required this.sellingPrice,
     required this.discountPercentage,
     required this.size,
+    this.brandId,
     this.stock,
     this.imageUrl,
     this.createdAt,
@@ -21,6 +22,7 @@ class ProductListItemModel {
   final String sellingPrice;
   final String discountPercentage;
   final String size;
+  final int? brandId;
   final int? stock;
   final String? imageUrl;
   final DateTime? createdAt;
@@ -32,12 +34,14 @@ class ProductListItemModel {
       productName: productName,
       brandName: json['brand_name']?.toString() ?? '',
       mrp: _readPrice(json, ['mrp', 'regular_price', 'price_mrp']),
-      sellingPrice: _readPrice(json, ['selling_price', 'sellingPrice', 'price']),
+      sellingPrice:
+          _readPrice(json, ['selling_price', 'sellingPrice', 'price']),
       discountPercentage: _readPrice(
         json,
         ['discount_percentage', 'discountPercentage'],
       ),
       size: json['size']?.toString() ?? '',
+      brandId: _readBrandId(json),
       stock: _readStock(json),
       imageUrl: _readImageUrl(json),
       createdAt: _readCreatedAt(json),
@@ -45,6 +49,29 @@ class ProductListItemModel {
   }
 
   int get detailProductId => id;
+}
+
+int? _readBrandId(Map<dynamic, dynamic> json) {
+  for (final key in const [
+    'brand_id',
+    'brandId',
+  ]) {
+    final parsed = int.tryParse(json[key]?.toString() ?? '');
+    if (parsed != null && parsed > 0) return parsed;
+  }
+
+  final nestedBrand = json['brand'];
+  if (nestedBrand is Map) {
+    final parsed = int.tryParse(nestedBrand['id']?.toString() ?? '');
+    if (parsed != null && parsed > 0) return parsed;
+  }
+
+  final nestedProduct = json['product'];
+  if (nestedProduct is Map) {
+    return _readBrandId(Map<dynamic, dynamic>.from(nestedProduct));
+  }
+
+  return null;
 }
 
 int _readProductId(Map<dynamic, dynamic> json) {
@@ -109,10 +136,13 @@ String _readProductName(Map<dynamic, dynamic> json) {
     json['other_variant_name']?.toString(),
     json['fashion_size']?.toString(),
     json['size']?.toString(),
-  ].where((value) {
-    final text = value?.trim() ?? '';
-    return text.isNotEmpty;
-  }).map((value) => value!.trim()).join(' ');
+  ]
+      .where((value) {
+        final text = value?.trim() ?? '';
+        return text.isNotEmpty;
+      })
+      .map((value) => value!.trim())
+      .join(' ');
 
   if (baseName.isNotEmpty) return baseName;
   return variantName;
@@ -132,7 +162,8 @@ String _normalizeNumberText(String text) {
 String? _readImageUrl(Map<dynamic, dynamic> json) {
   final nestedProduct = json['product'];
   if (nestedProduct is Map) {
-    final nestedImage = _readImageUrl(Map<dynamic, dynamic>.from(nestedProduct));
+    final nestedImage =
+        _readImageUrl(Map<dynamic, dynamic>.from(nestedProduct));
     if (nestedImage != null) return nestedImage;
   }
 

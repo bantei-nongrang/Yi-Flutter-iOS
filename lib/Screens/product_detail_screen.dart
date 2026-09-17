@@ -1329,38 +1329,16 @@ class _FashionVariantSelector extends StatelessWidget {
       }
       selectedOption ??= options.first;
 
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      return _VariantSection(
         children: [
-          const Text(
-            'Colour',
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          _VariantOptionGroup(
+            title: 'Colour',
             children: [
               for (final option in options)
-                ChoiceChip(
-                  label: Text(option.colour),
+                _VariantOptionChip(
+                  label: option.colour,
                   selected: _sameOption(selectedOption.colour, option.colour),
-                  selectedColor: AppColors.primaryGreenColor.withOpacity(0.15),
-                  labelStyle: TextStyle(
-                    color: _sameOption(selectedOption.colour, option.colour)
-                        ? AppColors.primaryGreenColor
-                        : Colors.black87,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  side: BorderSide(
-                    color: _sameOption(selectedOption.colour, option.colour)
-                        ? AppColors.primaryGreenColor
-                        : Colors.grey.shade300,
-                  ),
-                  onSelected: (_) {
+                  onTap: () {
                     final match = _variantById(
                       option.sizes.first.fashionVariantId,
                     );
@@ -1369,43 +1347,20 @@ class _FashionVariantSelector extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 12),
-          const Text(
-            'Size',
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          _VariantOptionGroup(
+            title: 'Size',
             children: [
               for (final sizeOption in selectedOption.sizes)
-                ChoiceChip(
-                  label: Text(sizeOption.size),
+                _VariantOptionChip(
+                  label: sizeOption.size,
                   selected: selected?.id == sizeOption.fashionVariantId,
-                  selectedColor: AppColors.primaryGreenColor.withOpacity(0.15),
-                  labelStyle: TextStyle(
-                    color: selected?.id == sizeOption.fashionVariantId
-                        ? AppColors.primaryGreenColor
-                        : Colors.black87,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  side: BorderSide(
-                    color: selected?.id == sizeOption.fashionVariantId
-                        ? AppColors.primaryGreenColor
-                        : Colors.grey.shade300,
-                  ),
-                  onSelected: (_) {
+                  onTap: () {
                     final match = _variantById(sizeOption.fashionVariantId);
                     if (match != null) onVariantSelected(match);
                   },
                 ),
             ],
           ),
-          const SizedBox(height: 12),
         ],
       );
     }
@@ -1427,39 +1382,17 @@ class _FashionVariantSelector extends StatelessWidget {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return _VariantSection(
       children: [
-        if (colors.length > 1) ...[
-          const Text(
-            'Select color',
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+        if (colors.length > 1)
+          _VariantOptionGroup(
+            title: 'Select color',
             children: [
               for (final color in colors)
-                ChoiceChip(
-                  label: Text(color),
+                _VariantOptionChip(
+                  label: color,
                   selected: _sameOption(selected?.color ?? '', color),
-                  selectedColor: AppColors.primaryGreenColor.withOpacity(0.15),
-                  labelStyle: TextStyle(
-                    color: _sameOption(selected?.color ?? '', color)
-                        ? AppColors.primaryGreenColor
-                        : Colors.black87,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  side: BorderSide(
-                    color: _sameOption(selected?.color ?? '', color)
-                        ? AppColors.primaryGreenColor
-                        : Colors.grey.shade300,
-                  ),
-                  onSelected: (_) {
+                  onTap: () {
                     final match = _matchVariant(
                       color: color,
                       size: selected?.size ?? '',
@@ -1469,38 +1402,15 @@ class _FashionVariantSelector extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 12),
-        ],
-        if (sizes.length > 1) ...[
-          const Text(
-            'Select size',
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+        if (sizes.length > 1)
+          _VariantOptionGroup(
+            title: 'Select size',
             children: [
               for (final size in sizes)
-                ChoiceChip(
-                  label: Text(size),
+                _VariantOptionChip(
+                  label: size,
                   selected: _sameOption(selected?.size ?? '', size),
-                  selectedColor: AppColors.primaryGreenColor.withOpacity(0.15),
-                  labelStyle: TextStyle(
-                    color: _sameOption(selected?.size ?? '', size)
-                        ? AppColors.primaryGreenColor
-                        : Colors.black87,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  side: BorderSide(
-                    color: _sameOption(selected?.size ?? '', size)
-                        ? AppColors.primaryGreenColor
-                        : Colors.grey.shade300,
-                  ),
-                  onSelected: (_) {
+                  onTap: () {
                     final match = _matchVariant(
                       color: selected?.color ?? '',
                       size: size,
@@ -1510,8 +1420,6 @@ class _FashionVariantSelector extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 12),
-        ],
       ],
     );
   }
@@ -1564,6 +1472,144 @@ bool _sameOption(String left, String right) {
   return left.trim().toLowerCase() == right.trim().toLowerCase();
 }
 
+class _VariantSection extends StatelessWidget {
+  const _VariantSection({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var index = 0; index < children.length; index++) ...[
+            if (index > 0) const SizedBox(height: 14),
+            children[index],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _VariantOptionGroup extends StatelessWidget {
+  const _VariantOptionGroup({
+    required this.title,
+    required this.children,
+  });
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 15,
+            color: Colors.black,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: children,
+        ),
+      ],
+    );
+  }
+}
+
+class _VariantOptionChip extends StatelessWidget {
+  const _VariantOptionChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground =
+        selected ? AppColors.primaryGreenColor : Colors.grey.shade800;
+    final background =
+        selected ? AppColors.primaryGreenColor.withOpacity(0.12) : Colors.white;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? AppColors.primaryGreenColor : Colors.grey.shade300,
+            width: selected ? 1.3 : 1,
+          ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: AppColors.primaryGreenColor.withOpacity(0.12),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: 8,
+              width: 8,
+              decoration: BoxDecoration(
+                color:
+                    selected ? AppColors.primaryGreenColor : Colors.transparent,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected
+                      ? AppColors.primaryGreenColor
+                      : Colors.grey.shade400,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: TextStyle(
+                color: foreground,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                fontSize: 14,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _VariantSelector extends StatelessWidget {
   const _VariantSelector({
     required this.title,
@@ -1579,42 +1625,19 @@ class _VariantSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return _VariantSection(
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 16,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        _VariantOptionGroup(
+          title: title,
           children: [
             for (final variant in variants)
-              ChoiceChip(
-                label: Text(variant.label),
+              _VariantOptionChip(
+                label: variant.label,
                 selected: selectedVariantKey == variant.key,
-                selectedColor: AppColors.primaryGreenColor.withOpacity(0.15),
-                labelStyle: TextStyle(
-                  color: selectedVariantKey == variant.key
-                      ? AppColors.primaryGreenColor
-                      : Colors.black87,
-                  fontWeight: FontWeight.w600,
-                ),
-                side: BorderSide(
-                  color: selectedVariantKey == variant.key
-                      ? AppColors.primaryGreenColor
-                      : Colors.grey.shade300,
-                ),
-                onSelected: (_) => onVariantSelected(variant),
+                onTap: () => onVariantSelected(variant),
               ),
           ],
         ),
-        const SizedBox(height: 12),
       ],
     );
   }
@@ -1633,42 +1656,19 @@ class _SizeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return _VariantSection(
       children: [
-        const Text(
-          'Select size',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 16,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        _VariantOptionGroup(
+          title: 'Select size',
           children: [
             for (final size in availableSizes)
-              ChoiceChip(
-                label: Text(size),
+              _VariantOptionChip(
+                label: size,
                 selected: selectedSize == size,
-                selectedColor: AppColors.primaryGreenColor.withOpacity(0.15),
-                labelStyle: TextStyle(
-                  color: selectedSize == size
-                      ? AppColors.primaryGreenColor
-                      : Colors.black87,
-                  fontWeight: FontWeight.w600,
-                ),
-                side: BorderSide(
-                  color: selectedSize == size
-                      ? AppColors.primaryGreenColor
-                      : Colors.grey.shade300,
-                ),
-                onSelected: (_) => onSizeSelected(size),
+                onTap: () => onSizeSelected(size),
               ),
           ],
         ),
-        const SizedBox(height: 12),
       ],
     );
   }
