@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:yi_app/Models/brand_filter_model.dart';
 import 'package:yi_app/Models/product_detail_model.dart';
 import 'package:yi_app/Models/product_list_item_model.dart';
 import 'package:yi_app/Services/auth_api_service.dart';
@@ -33,6 +34,30 @@ class ProductApiService {
         .whereType<Map>()
         .map(ProductListItemModel.fromJson)
         .where((product) => product.productName.isNotEmpty)
+        .toList();
+  }
+
+  Future<List<BrandFilterModel>> fetchBrandsBySubCategory(
+    int subCategoryId,
+  ) async {
+    final response = await _dio.get(
+      '${AuthApiService.apiBaseUrl}/subcategories/$subCategoryId/brands',
+      options: _jsonOptions(),
+    );
+
+    final responseData = response.data;
+    final brandsData = responseData is Map ? responseData['data'] : null;
+
+    if (brandsData is! List) {
+      return [];
+    }
+
+    return brandsData
+        .whereType<Map>()
+        .map((json) => BrandFilterModel.fromJson(
+              Map<dynamic, dynamic>.from(json),
+            ))
+        .where((brand) => brand.id > 0 && brand.brandName.isNotEmpty)
         .toList();
   }
 

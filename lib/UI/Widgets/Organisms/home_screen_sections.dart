@@ -75,13 +75,37 @@ class _HomeScreenSectionsState extends State<HomeScreenSections> {
   }
 }
 
-class _HomeScreenSection extends StatelessWidget {
+class _HomeScreenSection extends StatefulWidget {
   const _HomeScreenSection({required this.section});
 
   final HomeScreenSectionModel section;
 
   @override
+  State<_HomeScreenSection> createState() => _HomeScreenSectionState();
+}
+
+class _HomeScreenSectionState extends State<_HomeScreenSection> {
+  static const int _initialSubcategoryCount = 8;
+  static const int _itemsPerRow = 4;
+  static const double _horizontalPadding = 8;
+  static const double _itemSpacing = 8;
+
+  bool _showAllSubcategories = false;
+
+  void _showAll() {
+    setState(() {
+      _showAllSubcategories = true;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final subcategories = widget.section.subcategories;
+    final hasMoreSubcategories = subcategories.length > _initialSubcategoryCount;
+    final visibleSubcategories = _showAllSubcategories || !hasMoreSubcategories
+        ? subcategories
+        : subcategories.take(_initialSubcategoryCount).toList();
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Column(
@@ -90,25 +114,47 @@ class _HomeScreenSection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(8),
             child: Text(
-              section.heading,
+              widget.section.heading,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 25,
               ),
             ),
           ),
-          SizedBox(
-            height: 132,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              itemCount: section.subcategories.length,
-              separatorBuilder: (context, index) => const SizedBox(width: 10),
-              itemBuilder: (context, index) {
-                return _HomeScreenSubcategoryCard(
-                  section: section,
-                  subcategory: section.subcategories[index],
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: _horizontalPadding,
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final totalSpacing = _itemSpacing * (_itemsPerRow - 1);
+                final itemWidth =
+                    (constraints.maxWidth - totalSpacing) / _itemsPerRow;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Wrap(
+                      spacing: _itemSpacing,
+                      runSpacing: _itemSpacing,
+                      children: [
+                        for (final subcategory in visibleSubcategories)
+                          _HomeScreenSubcategoryCard(
+                            section: widget.section,
+                            subcategory: subcategory,
+                            width: itemWidth,
+                          ),
+                      ],
+                    ),
+                    if (hasMoreSubcategories && !_showAllSubcategories) ...[
+                      const SizedBox(height: 10),
+                      _ViewAllSubcategoriesButton(
+                        remainingCount:
+                            subcategories.length - _initialSubcategoryCount,
+                        onTap: _showAll,
+                      ),
+                    ],
+                  ],
                 );
               },
             ),
@@ -123,13 +169,17 @@ class _HomeScreenSubcategoryCard extends StatelessWidget {
   const _HomeScreenSubcategoryCard({
     required this.section,
     required this.subcategory,
+    required this.width,
   });
 
   final HomeScreenSectionModel section;
   final HomeScreenSubcategoryModel subcategory;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
+    final imageHeight = (width * 0.9).clamp(64.0, 88.0).toDouble();
+
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: () {
@@ -143,12 +193,12 @@ class _HomeScreenSubcategoryCard extends StatelessWidget {
         );
       },
       child: SizedBox(
-        width: 96,
+        width: width,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
-              height: 88,
+              height: imageHeight,
               decoration: BoxDecoration(
                 color: const Color(0xffEEF5FF),
                 borderRadius: BorderRadius.circular(8),
@@ -166,6 +216,58 @@ class _HomeScreenSubcategoryCard extends StatelessWidget {
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ViewAllSubcategoriesButton extends StatelessWidget {
+  const _ViewAllSubcategoriesButton({
+    required this.remainingCount,
+    required this.onTap,
+  });
+
+  final int remainingCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Container(
+        height: 46,
+        decoration: BoxDecoration(
+          color: const Color(0xffEEF5FF),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xffD9E8FF)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.grid_view_rounded,
+              color: Color(0xff2F6FDB),
+              size: 18,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'View All',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: const Color(0xff2F6FDB),
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              '+$remainingCount',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: Colors.black54,
+                    fontWeight: FontWeight.w600,
+                  ),
             ),
           ],
         ),

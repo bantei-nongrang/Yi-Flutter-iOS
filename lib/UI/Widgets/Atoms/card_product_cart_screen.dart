@@ -85,9 +85,11 @@ class CartProductCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10),
         color: Colors.white,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
                     width: 72,
@@ -106,12 +108,10 @@ class CartProductCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text.rich(
-                          TextSpan(
-                            text: productName,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                        Text(
+                          productName,
+                          softWrap: true,
+                          overflow: TextOverflow.visible,
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         if (attributeLines.isNotEmpty) ...[
@@ -193,7 +193,7 @@ class CartProductCard extends StatelessWidget {
             const SizedBox(width: 8),
             Container(
               height: 30,
-              width: 105,
+              width: MediaQuery.sizeOf(context).width < 360 ? 88 : 105,
               padding: const EdgeInsets.symmetric(horizontal: 0),
               decoration: BoxDecoration(
                 color: AppColors.primaryGreenColor,

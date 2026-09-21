@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:yi_app/Models/brand_filter_model.dart';
 import 'package:yi_app/Models/product_list_item_model.dart';
 import 'package:yi_app/Services/product_api_service.dart';
 
@@ -30,7 +31,7 @@ class _ProductsGridState extends State<ProductsGrid> {
 
   final ProductApiService _productApiService = ProductApiService();
   Future<List<ProductListItemModel>>? _productsFuture;
-  Future<List<_BrandFilterOption>>? _brandOptionsFuture;
+  Future<List<BrandFilterModel>>? _brandOptionsFuture;
   String _sortBy = _latest;
   int? _selectedBrandId;
 
@@ -62,9 +63,8 @@ class _ProductsGridState extends State<ProductsGrid> {
       sortBy: _sortBy,
       brandId: _selectedBrandId,
     );
-    _brandOptionsFuture = _productApiService
-        .fetchProductsBySubCategory(subCategoryId)
-        .then(_brandOptionsFromProducts);
+    _brandOptionsFuture =
+        _productApiService.fetchBrandsBySubCategory(subCategoryId);
   }
 
   void _retry() {
@@ -81,10 +81,12 @@ class _ProductsGridState extends State<ProductsGrid> {
   }
 
   void _setBrand(int? brandId) {
-    if (brandId == _selectedBrandId) return;
+    final newBrandId = brandId == -1 ? null : brandId;
+
+    if (newBrandId == _selectedBrandId) return;
 
     setState(() {
-      _selectedBrandId = brandId;
+      _selectedBrandId = newBrandId;
       _loadProducts();
     });
   }
@@ -325,7 +327,7 @@ class _ProductFilterBar extends StatelessWidget {
   final String sortLabel;
   final int? selectedBrandId;
   final String? selectedBrandName;
-  final Future<List<_BrandFilterOption>>? brandOptionsFuture;
+  final Future<List<BrandFilterModel>>? brandOptionsFuture;
   final ValueChanged<String?> onSortSelected;
   final ValueChanged<int?> onBrandSelected;
 
@@ -333,9 +335,13 @@ class _ProductFilterBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
-      child: Row(
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
         children: [
           PopupMenuButton<String>(
+            padding: EdgeInsets.zero,
+            position: PopupMenuPosition.under,
             onSelected: onSortSelected,
             itemBuilder: (context) => const [
               PopupMenuItem(
@@ -368,27 +374,29 @@ class _ProductFilterBar extends StatelessWidget {
               label: sortLabel,
             ),
           ),
-          const SizedBox(width: 8),
-          FutureBuilder<List<_BrandFilterOption>>(
+          FutureBuilder<List<BrandFilterModel>>(
             future: brandOptionsFuture,
             builder: (context, snapshot) {
-              final brands = snapshot.data ?? const <_BrandFilterOption>[];
+              final brands = snapshot.data ?? const <BrandFilterModel>[];
+
               final brandLabel = selectedBrandName ??
                   _brandNameForId(brands, selectedBrandId) ??
                   'All brands';
 
               return PopupMenuButton<int?>(
+                padding: EdgeInsets.zero,
+                position: PopupMenuPosition.under,
                 enabled: brands.isNotEmpty,
                 onSelected: onBrandSelected,
                 itemBuilder: (context) => [
                   const PopupMenuItem<int?>(
-                    value: null,
+                    value: -1,
                     child: Text('All brands'),
                   ),
                   for (final brand in brands)
                     PopupMenuItem<int?>(
                       value: brand.id,
-                      child: Text(brand.name),
+                      child: Text(brand.brandName),
                     ),
                 ],
                 child: _FilterChipButton(
@@ -406,11 +414,11 @@ class _ProductFilterBar extends StatelessWidget {
   }
 }
 
-String? _brandNameForId(List<_BrandFilterOption> brands, int? brandId) {
+String? _brandNameForId(List<BrandFilterModel> brands, int? brandId) {
   if (brandId == null) return null;
 
   for (final brand in brands) {
-    if (brand.id == brandId) return brand.name;
+    if (brand.id == brandId) return brand.brandName;
   }
 
   return null;
@@ -420,71 +428,61 @@ class _FilterChipButton extends StatelessWidget {
   const _FilterChipButton({
     required this.icon,
     required this.label,
+    // required this.maxWidth,
     this.isLoading = false,
   });
 
   final IconData icon;
   final String label;
+  // final double maxWidth;
   final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 180),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      constraints: BoxConstraints(
+        minHeight: 34,
+        // maxWidth: maxWidth,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.black12),
+        color: const Color(0xffF3F6FB),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xffE7ECF3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 18),
+          Icon(
+            icon,
+            size: 16,
+            color: Colors.black87,
+          ),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               isLoading ? 'Loading...' : label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                color: Colors.black87,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.1,
+              ),
             ),
           ),
-          const SizedBox(width: 2),
-          const Icon(Icons.keyboard_arrow_down, size: 18),
+          const SizedBox(width: 4),
+          const Icon(
+            Icons.keyboard_arrow_down_rounded,
+            size: 16,
+            color: Colors.black54,
+          ),
         ],
       ),
     );
   }
-}
-
-class _BrandFilterOption {
-  const _BrandFilterOption({
-    required this.id,
-    required this.name,
-  });
-
-  final int id;
-  final String name;
-}
-
-List<_BrandFilterOption> _brandOptionsFromProducts(
-  List<ProductListItemModel> products,
-) {
-  final brandsById = <int, String>{};
-
-  for (final product in products) {
-    final brandId = product.brandId;
-    final brandName = product.brandName.trim();
-    if (brandId == null || brandName.isEmpty) continue;
-    brandsById.putIfAbsent(brandId, () => brandName);
-  }
-
-  final brands = brandsById.entries
-      .map((entry) => _BrandFilterOption(id: entry.key, name: entry.value))
-      .toList();
-  brands.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-  return brands;
 }
 
 bool _isClothesCategory(String categoryName) {
