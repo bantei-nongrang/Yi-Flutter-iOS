@@ -483,22 +483,46 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
     return message;
   }
 
+  String _formatCurrency(double amount) {
+    final normalized = amount == amount.roundToDouble()
+        ? amount.toStringAsFixed(0)
+        : amount.toStringAsFixed(2);
+    return '₹$normalized';
+  }
+
   @override
   Widget build(BuildContext context) {
     final summary = _summary;
     final cartItems = summary?.items ?? const <CartSummaryItemModel>[];
+    final priceSummary = summary?.summary;
     final hasOutOfStockItems =
         cartItems.any((item) => item.stock != null && item.stock! <= 0);
+    final showFooter = !_isLoading &&
+        _errorMessage == null &&
+        cartItems.isNotEmpty &&
+        priceSummary != null;
 
     return Scaffold(
       backgroundColor: AppColors.greyWhiteColor,
       appBar: AppBar(
         title: const Text('Payment'),
       ),
+      bottomNavigationBar: showFooter
+          ? _CartPaymentFooter(
+              grandTotal: priceSummary.grandTotal,
+              formatCurrency: _formatCurrency,
+              onPlaceOrder: _placeOrder,
+              isDisabled: hasOutOfStockItems || _isPlacingOrder,
+              label: hasOutOfStockItems
+                  ? 'Out of stock'
+                  : (_isPlacingOrder ? 'Placing order...' : 'Place Order'),
+            )
+          : null,
       body: RefreshIndicator(
         onRefresh: _loadSummaryIfNeeded,
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          physics: const AlwaysScrollableScrollPhysics(),
           children: [
             _SelectedAddressSummary(address: _address),
             const SizedBox(height: 10),
@@ -542,28 +566,93 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
                   });
                 },
               ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                color: Colors.white,
-                child: ElevatedButton(
-                  onPressed: _isPlacingOrder || hasOutOfStockItems
-                      ? null
-                      : _placeOrder,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryGreenColor,
-                    foregroundColor: Colors.white,
+              if (showFooter) const SizedBox(height: 16),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CartPaymentFooter extends StatelessWidget {
+  const _CartPaymentFooter({
+    required this.grandTotal,
+    required this.formatCurrency,
+    required this.onPlaceOrder,
+    required this.isDisabled,
+    required this.label,
+  });
+
+  final double grandTotal;
+  final String Function(double amount) formatCurrency;
+  final VoidCallback onPlaceOrder;
+  final bool isDisabled;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 8,
+              offset: const Offset(0, -2),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    formatCurrency(grandTotal),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                  child: Text(
-                    hasOutOfStockItems
-                        ? 'Out of stock'
-                        : (_isPlacingOrder
-                            ? 'Placing order...'
-                            : 'Place Order'),
+                  Text(
+                    'Grand Total',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.grey.shade600,
+                    ),
                   ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            ElevatedButton(
+              onPressed: isDisabled ? null : onPlaceOrder,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryGreenColor,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: Colors.grey.shade300,
+                disabledForegroundColor: Colors.grey.shade600,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 14,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
                 ),
               ),
-            ],
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           ],
         ),
       ),

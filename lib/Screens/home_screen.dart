@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:yi_app/Providers/cart_provider.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/front_page_product_api_service.dart';
+import 'package:yi_app/app_colors.dart';
 import 'package:yi_app/navigation_observer.dart';
 import '../UI/Widgets/Atoms/cart_badge_icon.dart';
 import '../UI/Widgets/Organisms/category_with_products.dart';
@@ -109,72 +111,196 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        toolbarHeight: 3,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        SystemNavigator.pop();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          toolbarHeight: 3,
+        ),
+        bottomNavigationBar: BottomNavigationBar(
+          currentIndex: _selectedIndex,
+          onTap: _onNavTap,
+          type: BottomNavigationBarType.fixed,
+          selectedItemColor: Colors.black,
+          unselectedItemColor: Colors.black54,
+          showUnselectedLabels: true,
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.home_outlined),
+              activeIcon: Icon(Icons.home),
+              label: 'Home',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.category_outlined),
+              activeIcon: Icon(Icons.category),
+              label: 'Category',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.favorite_border),
+              activeIcon: Icon(Icons.favorite),
+              label: 'Wishlist',
+            ),
+            BottomNavigationBarItem(
+              icon: CartBadgeIcon(
+                icon: Icons.shopping_cart_outlined,
+                iconColor: Colors.black54,
+              ),
+              activeIcon: CartBadgeIcon(
+                icon: Icons.shopping_cart,
+                iconColor: Colors.black,
+              ),
+              label: 'Cart',
+            ),
+          ],
+        ),
+        primary: true,
+        body: CustomScrollView(
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            const HomeScreenAppBar(),
+            const HomeScreenSearchBar(),
+            const HomeScreenCarousel(),
+            const SliverToBoxAdapter(
+              child: SizedBox(height: 5),
+            ),
+            HomeScreenCateogoryWidget(
+              maxItems: 8,
+              showHeader: true,
+              onSeeAll: () => Navigator.of(context).pushNamed('/categories'),
+            ),
+            CatgorywithProducts(
+              title: 'Groceries',
+              fetchProducts: _frontPageProductApiService.fetchGroceryProducts,
+            ),
+            const HomeScreenSections(),
+            const SliverToBoxAdapter(
+              child: _HomeScreenFooter(),
+            ),
+          ],
+        ),
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        onTap: _onNavTap,
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: Colors.black,
-        unselectedItemColor: Colors.black54,
-        showUnselectedLabels: true,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            activeIcon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.category_outlined),
-            activeIcon: Icon(Icons.category),
-            label: 'Category',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.favorite_border),
-            activeIcon: Icon(Icons.favorite),
-            label: 'Wishlist',
-          ),
-          BottomNavigationBarItem(
-            icon: CartBadgeIcon(
-              icon: Icons.shopping_cart_outlined,
-              iconColor: Colors.black54,
+    );
+  }
+}
+
+class _HomeScreenFooter extends StatelessWidget {
+  const _HomeScreenFooter();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 28, 12, 34),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+        decoration: BoxDecoration(
+          color: AppColors.greyWhiteColor,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xffE8EDF5)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              height: 44,
+              width: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x12000000),
+                    blurRadius: 12,
+                    offset: Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: const Text(
+                'Yi',
+                style: TextStyle(
+                  color: Colors.black,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
+                ),
+              ),
             ),
-            activeIcon: CartBadgeIcon(
-              icon: Icons.shopping_cart,
-              iconColor: Colors.black,
+            const SizedBox(height: 12),
+            const Text(
+              'Everything you need, a little easier.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.black87,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+              ),
             ),
-            label: 'Cart',
-          ),
-        ],
+            const SizedBox(height: 16),
+            const Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _FooterChip(
+                  icon: Icons.local_shipping_outlined,
+                  label: 'Fast delivery',
+                ),
+                _FooterChip(
+                  icon: Icons.verified_outlined,
+                  label: 'Fresh picks',
+                ),
+                _FooterChip(
+                  icon: Icons.lock_outline,
+                  label: 'Secure checkout',
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-      primary: true,
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        slivers: [
-          const HomeScreenAppBar(),
-          const HomeScreenSearchBar(),
-          const HomeScreenCarousel(),
-          const SliverToBoxAdapter(
-            child: SizedBox(
-              height: 5,
-            ),
+    );
+  }
+}
+
+class _FooterChip extends StatelessWidget {
+  const _FooterChip({
+    required this.icon,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xffE1E7F0)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 15,
+            color: Colors.black54,
           ),
-          HomeScreenCateogoryWidget(
-            maxItems: 8,
-            showHeader: true,
-            onSeeAll: () => Navigator.of(context).pushNamed('/categories'),
-          ),
-          CatgorywithProducts(
-            title: 'Groceries',
-            fetchProducts: _frontPageProductApiService.fetchGroceryProducts,
-          ),
-          const HomeScreenSections(),
-          const SliverToBoxAdapter(
-            child: SizedBox(
-              height: 24,
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.black54,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],

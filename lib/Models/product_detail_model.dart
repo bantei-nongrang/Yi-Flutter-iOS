@@ -1,4 +1,5 @@
 import 'package:yi_app/Utils/laravel_image_url.dart';
+import 'package:yi_app/Models/product_list_item_model.dart';
 
 class ProductDetailModel {
   const ProductDetailModel({
@@ -21,6 +22,7 @@ class ProductDetailModel {
     required this.averageRating,
     required this.ratingCount,
     required this.reviews,
+    required this.similarProducts,
     this.stock,
   });
 
@@ -43,6 +45,7 @@ class ProductDetailModel {
   final double averageRating;
   final int ratingCount;
   final List<ProductReviewModel> reviews;
+  final List<ProductListItemModel> similarProducts;
   final int? stock;
 
   List<ProductDetailVariantModel> get variants => [
@@ -168,9 +171,22 @@ class ProductDetailModel {
           0,
       ratingCount: int.tryParse(json['rating_count']?.toString() ?? '') ?? 0,
       reviews: reviews,
+      similarProducts: _readSimilarProducts(
+        json['similar_products'] ?? json['similarProducts'],
+      ),
       stock: primaryVariant?.stock ?? _readStock(json),
     );
   }
+}
+
+List<ProductListItemModel> _readSimilarProducts(dynamic rawProducts) {
+  if (rawProducts is! List) return const [];
+
+  return rawProducts
+      .whereType<Map>()
+      .map((json) => ProductListItemModel.fromJson(json))
+      .where((product) => product.id > 0)
+      .toList();
 }
 
 List<ProductDetailVariantModel> _readVariants(

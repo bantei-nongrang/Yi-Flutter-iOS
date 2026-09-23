@@ -386,10 +386,7 @@ class _OrderHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final totalQuantity = order.products.fold<int>(
-      0,
-      (sum, item) => sum + item.quantity,
-    );
+    final productCount = order.productCount;
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
@@ -422,7 +419,7 @@ class _OrderHeader extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '$totalQuantity item${totalQuantity == 1 ? '' : 's'} in this order',
+            '$productCount item${productCount == 1 ? '' : 's'} in this order',
             style: const TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 18,

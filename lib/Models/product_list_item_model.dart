@@ -40,7 +40,7 @@ class ProductListItemModel {
         json,
         ['discount_percentage', 'discountPercentage'],
       ),
-      size: json['size']?.toString() ?? '',
+      size: _readSize(json),
       brandId: _readBrandId(json),
       stock: _readStock(json),
       imageUrl: _readImageUrl(json),
@@ -146,6 +146,26 @@ String _readProductName(Map<dynamic, dynamic> json) {
 
   if (baseName.isNotEmpty) return baseName;
   return variantName;
+}
+
+String _readSize(Map<dynamic, dynamic> json) {
+  final direct = json['size']?.toString().trim() ?? '';
+  if (direct.isNotEmpty) return direct;
+
+  final variant = json['variant'];
+  if (variant is Map) {
+    final variantMap = Map<dynamic, dynamic>.from(variant);
+    final size = variantMap['size']?.toString().trim() ?? '';
+    if (size.isNotEmpty) return size;
+
+    final variantName = variantMap['variant_name']?.toString().trim() ?? '';
+    if (variantName.isNotEmpty) return variantName;
+
+    final unit = variantMap['unit']?.toString().trim() ?? '';
+    if (unit.isNotEmpty) return unit;
+  }
+
+  return '';
 }
 
 String _normalizeNumberText(String text) {

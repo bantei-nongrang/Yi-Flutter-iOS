@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:yi_app/Models/product_detail_arguments.dart';
 import 'package:yi_app/Models/product_detail_model.dart';
+import 'package:yi_app/Models/product_list_item_model.dart';
 import 'package:yi_app/Models/wishlist_item_model.dart';
 import 'package:yi_app/Providers/cart_provider.dart';
 import 'package:yi_app/Services/auth_api_service.dart';
@@ -13,6 +14,7 @@ import 'package:yi_app/Services/product_api_service.dart';
 import 'package:yi_app/Services/wishlist_api_service.dart';
 import 'package:yi_app/app_colors.dart';
 import 'package:yi_app/product_image_constants.dart';
+import 'package:yi_app/UI/Widgets/Atoms/card_product.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({
@@ -777,6 +779,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             fashionVariants: detail?.fashionVariants ?? const [],
             fashionOptions: detail?.fashionOptions ?? const [],
             otherVariants: detail?.otherVariants ?? const [],
+            similarProducts: detail?.similarProducts ?? const [],
             showSize: arguments.showSize && (detail?.variants.isEmpty ?? true),
             availableSizes: _availableSizes,
             selectedSize: _selectedFallbackSize,
@@ -812,6 +815,7 @@ class _ProductDetailBody extends StatelessWidget {
     required this.fashionVariants,
     required this.fashionOptions,
     required this.otherVariants,
+    required this.similarProducts,
     required this.showSize,
     required this.availableSizes,
     required this.selectedSize,
@@ -836,6 +840,7 @@ class _ProductDetailBody extends StatelessWidget {
   final List<ProductDetailVariantModel> fashionVariants;
   final List<ProductFashionOptionModel> fashionOptions;
   final List<ProductDetailVariantModel> otherVariants;
+  final List<ProductListItemModel> similarProducts;
   final bool showSize;
   final List<String> availableSizes;
   final String? selectedSize;
@@ -1141,7 +1146,10 @@ class _ProductDetailBody extends StatelessWidget {
               _ProductDescriptionCard(
                 description: description,
               ),
-              const SizedBox(height: 20),
+              if (similarProducts.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                _SimilarProductsSection(products: similarProducts),
+              ],
               if (reviews.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 const Text(
@@ -1173,6 +1181,58 @@ class _ProductDetailBody extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SimilarProductsSection extends StatelessWidget {
+  const _SimilarProductsSection({required this.products});
+
+  final List<ProductListItemModel> products;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        const gridSpacing = 8.0;
+        final cardWidth = (availableWidth - gridSpacing) / 2;
+        final imageHeight = cardWidth / 1.05;
+        final childAspectRatio = cardWidth / (imageHeight + 76.0);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Similar Products',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 10),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: products.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: gridSpacing,
+                crossAxisSpacing: gridSpacing,
+                childAspectRatio: childAspectRatio,
+              ),
+              itemBuilder: (context, index) {
+                return ProductCard(
+                  product: products[index],
+                  compact: true,
+                );
+              },
+            ),
+          ],
+        );
+      },
     );
   }
 }

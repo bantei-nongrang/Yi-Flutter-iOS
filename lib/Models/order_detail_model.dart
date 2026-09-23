@@ -6,6 +6,7 @@ class OrderDetailModel {
     required this.orderedAt,
     required this.deliveryTime,
     required this.paymentMethod,
+    required this.productCount,
     required this.product,
     required this.products,
     required this.address,
@@ -19,6 +20,7 @@ class OrderDetailModel {
   final String orderedAt;
   final String deliveryTime;
   final String paymentMethod;
+  final int productCount;
   final String? cancelReason;
   final OrderDetailProductModel product;
   final List<OrderDetailProductModel> products;
@@ -32,6 +34,10 @@ class OrderDetailModel {
             Map<dynamic, dynamic>.from(json['product']),
           )
         : OrderDetailProductModel.empty();
+    final resolvedProducts = products.isNotEmpty ? products : [fallbackProduct];
+    final fallbackProductCount = products.isNotEmpty
+        ? products.length
+        : (fallbackProduct.productId > 0 ? 1 : 0);
 
     return OrderDetailModel(
       orderId: _parseInt(json['order_id'] ?? json['orderId'] ?? json['id']),
@@ -46,8 +52,11 @@ class OrderDetailModel {
       orderedAt: json['ordered_at']?.toString() ?? '',
       deliveryTime: json['delivery_time']?.toString() ?? '',
       paymentMethod: json['payment_method']?.toString() ?? '',
-      product: products.isNotEmpty ? products.first : fallbackProduct,
-      products: products.isNotEmpty ? products : [fallbackProduct],
+      productCount:
+          _parseNullableInt(json['product_count'] ?? json['productCount']) ??
+              fallbackProductCount,
+      product: resolvedProducts.first,
+      products: resolvedProducts,
       address: OrderDetailAddressModel.fromJson(
         json['address'] is Map
             ? Map<dynamic, dynamic>.from(json['address'])
