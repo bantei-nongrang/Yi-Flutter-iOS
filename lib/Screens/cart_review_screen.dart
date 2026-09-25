@@ -309,7 +309,6 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
               address: _address,
               onChange: _changeAddress,
             ),
-            const SizedBox(height: 10),
             if (_isLoading)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 32),
@@ -509,8 +508,12 @@ class _SelectedAddressSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
-      color: Colors.white,
+      margin: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+      ),
       child: Row(
         children: [
           const Icon(Icons.home_filled, color: Colors.black),

@@ -525,7 +525,6 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
             _SelectedAddressSummary(address: _address),
-            const SizedBox(height: 10),
             if (_isLoading)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 32),
@@ -668,8 +667,12 @@ class _SelectedAddressSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
-      color: Colors.white,
+      margin: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+      ),
       child: Row(
         children: [
           const Icon(Icons.home_filled, color: Colors.black),
@@ -710,8 +713,12 @@ class _PaymentModeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      color: Colors.white,
+      margin: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -729,14 +736,34 @@ class _PaymentModeCard extends StatelessWidget {
             value: _PaymentMode.razorpay,
             groupValue: value,
             onChanged: onChanged,
-            title: const Text('Online Payment'),
+            controlAffinity: ListTileControlAffinity.trailing,
+            title: const Row(
+              children: [
+                Icon(
+                  Icons.account_balance_wallet_outlined,
+                  color: AppColors.primaryGreenColor,
+                ),
+                SizedBox(width: 10),
+                Text('Online Payment'),
+              ],
+            ),
             subtitle: const Text('Pay using card, UPI, or wallet'),
           ),
           RadioListTile<_PaymentMode>(
             value: _PaymentMode.cod,
             groupValue: value,
             onChanged: onChanged,
-            title: const Text('Cash on Delivery'),
+            controlAffinity: ListTileControlAffinity.trailing,
+            title: const Row(
+              children: [
+                Icon(
+                  Icons.local_shipping_outlined,
+                  color: AppColors.primaryGreenColor,
+                ),
+                SizedBox(width: 10),
+                Text('Cash on Delivery'),
+              ],
+            ),
             subtitle: const Text('Pay when your order arrives'),
           ),
         ],
@@ -795,8 +822,12 @@ class _MessageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      margin: const EdgeInsets.symmetric(vertical: 10),
       padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 16),
-      color: Colors.white,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+      ),
       alignment: Alignment.center,
       child: Column(
         children: [

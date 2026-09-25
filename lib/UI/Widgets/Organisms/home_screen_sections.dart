@@ -241,23 +241,23 @@ class _ViewAllSubcategoriesButton extends StatelessWidget {
       child: Container(
         height: 46,
         decoration: BoxDecoration(
-          color: const Color(0xffEEF5FF),
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xffD9E8FF)),
+          border: Border.all(color: Colors.black),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Icon(
               Icons.grid_view_rounded,
-              color: Color(0xff2F6FDB),
+              color: Colors.black,
               size: 18,
             ),
             const SizedBox(width: 8),
             Text(
               'View All',
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: const Color(0xff2F6FDB),
+                    color: Colors.black,
                     fontWeight: FontWeight.w700,
                   ),
             ),

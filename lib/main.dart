@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,8 +32,6 @@ void main() async {
     NotificationService.firebaseMessagingBackgroundHandler,
   );
 
-  await NotificationService.instance.initialize();
-
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.white,
@@ -48,38 +48,6 @@ void main() async {
 
   if (savedSanctumToken != null && savedSanctumToken.isNotEmpty) {
     initialRoute = '/home';
-
-    try {
-      final response = await AuthApiService().profile(
-        sanctumToken: savedSanctumToken,
-      );
-      final data = response.data;
-      final responseData = data is Map ? data['data'] : null;
-      final isLoggedIn = data is Map &&
-          (data['success'] == true ||
-              data['user'] is Map ||
-              (responseData is Map && responseData['user'] is Map));
-
-      if (!isLoggedIn) {
-        await authTokenStorage.deleteSanctumToken();
-        initialRoute = '/login';
-      } else {
-        debugPrint('Profile data passed to notification sync: $data');
-        final profilePayload = AuthApiService().extractUserData(data);
-        await NotificationService.instance.syncAuthenticatedSession(
-          sanctumToken: savedSanctumToken,
-          userData: profilePayload,
-        );
-      }
-    } on DioException catch (exception) {
-      final statusCode = exception.response?.statusCode;
-      if (statusCode == 401 || statusCode == 403) {
-        await authTokenStorage.deleteSanctumToken();
-        initialRoute = '/login';
-      }
-    } catch (exception) {
-      debugPrint('Laravel profile check failed: $exception');
-    }
   }
 
   if (launchRoute != null) {
@@ -87,6 +55,58 @@ void main() async {
   }
 
   runApp(MainApp(initialRoute: initialRoute));
+  unawaited(_completeStartup(savedSanctumToken));
+}
+
+Future<void> _completeStartup(String? savedSanctumToken) async {
+  try {
+    await NotificationService.instance.initialize();
+    await NotificationService.instance.processPendingInitialNotification();
+  } catch (exception) {
+    debugPrint('Notification initialization failed: $exception');
+  }
+
+  if (savedSanctumToken == null || savedSanctumToken.isEmpty) return;
+
+  final authTokenStorage = AuthTokenStorage();
+  try {
+    final response = await AuthApiService().profile(
+      sanctumToken: savedSanctumToken,
+    );
+    final data = response.data;
+    final responseData = data is Map ? data['data'] : null;
+    final isLoggedIn = data is Map &&
+        (data['success'] == true ||
+            data['user'] is Map ||
+            (responseData is Map && responseData['user'] is Map));
+
+    if (!isLoggedIn) {
+      await authTokenStorage.deleteSanctumToken();
+      _redirectToLogin();
+      return;
+    }
+
+    final profilePayload = AuthApiService().extractUserData(data);
+    await NotificationService.instance.syncAuthenticatedSession(
+      sanctumToken: savedSanctumToken,
+      userData: profilePayload,
+    );
+  } on DioException catch (exception) {
+    final statusCode = exception.response?.statusCode;
+    if (statusCode == 401 || statusCode == 403) {
+      await authTokenStorage.deleteSanctumToken();
+      _redirectToLogin();
+    }
+  } catch (exception) {
+    debugPrint('Laravel profile check failed: $exception');
+  }
+}
+
+void _redirectToLogin() {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    NotificationService.instance.navigatorKey.currentState
+        ?.pushNamedAndRemoveUntil('/login', (route) => false);
+  });
 }
 
 String? _deepLinkLaunchRoute(String routeName) {
@@ -117,15 +137,6 @@ class MainApp extends StatefulWidget {
 }
 
 class _MainAppState extends State<MainApp> {
-  @override
-  void initState() {
-    super.initState();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      NotificationService.instance.processPendingInitialNotification();
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     precacheImage(const AssetImage("Assets/Images/gift.jpg"), context);
