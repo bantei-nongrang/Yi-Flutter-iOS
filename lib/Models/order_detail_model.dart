@@ -46,7 +46,9 @@ class OrderDetailModel {
         json['order_status'] ??
             json['status'] ??
             json['orderStatus'] ??
-            json['order_status_name'],
+            json['order_status_name'] ??
+            json['order_status_id'] ??
+            json['orderStatusId'],
       ),
       cancelReason: json['cancel_reason']?.toString(),
       orderedAt: json['ordered_at']?.toString() ?? '',
@@ -130,7 +132,11 @@ class OrderDetailProductModel {
       productName: json['product_name']?.toString() ?? '',
       productImage: json['product_image']?.toString(),
       orderStatus: _extractOrderStatus(
-        json['order_status'] ?? json['orderStatus'] ?? json['status'],
+        json['order_status'] ??
+            json['orderStatus'] ??
+            json['status'] ??
+            json['order_status_id'] ??
+            json['orderStatusId'],
       ),
       deliveredDate: json['delivered_date']?.toString(),
       deliveryTime: json['delivery_time']?.toString(),
@@ -274,8 +280,18 @@ int? _parseNullableInt(dynamic value) {
 }
 
 String _extractOrderStatus(dynamic value) {
-  final raw = value?.toString().trim() ?? '';
+  final resolvedValue = value is Map
+      ? value['order_status'] ??
+          value['status'] ??
+          value['name'] ??
+          value['label'] ??
+          value['id']
+      : value;
+  final raw = resolvedValue?.toString().trim() ?? '';
   if (raw.isEmpty) return '';
+
+  if (raw == '5') return 'Delivered';
+  if (raw == '6') return 'Cancelled';
 
   return raw.replaceAll('_', ' ').replaceAll('-', ' ');
 }

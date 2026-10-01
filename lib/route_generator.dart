@@ -13,6 +13,7 @@ import 'package:yi_app/Screens/cart_gift_screen.dart';
 import 'package:yi_app/Screens/coupons_screeen.dart';
 import 'package:yi_app/Screens/error_screen.dart';
 import 'package:yi_app/Screens/home_screen.dart';
+import 'package:yi_app/Screens/help_support_screen.dart';
 import 'package:yi_app/Screens/order_confirmation_screen.dart';
 import 'package:yi_app/Screens/order_summary_screen.dart';
 import 'package:yi_app/Screens/order_tracking_screen.dart';
@@ -223,11 +224,7 @@ class AppRouter {
         );
       case '/app/help-support':
         return ScalePageRoute(
-          builder: (_) => const AppInfoScreen(
-            title: 'Help & Support',
-            heading: 'Help & Support',
-            content: helpAndSupportContent,
-          ),
+          builder: (_) => const HelpSupportScreen(),
           animationDirection: AnimationDirection.rightToLeft,
         );
       default:

@@ -706,38 +706,46 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          color: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: disableAddToCart ? null : _addToCart,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primaryGreenColor,
-                    side: const BorderSide(
-                      color: AppColors.primaryGreenColor,
+      bottomNavigationBar: Consumer<CartProvider>(
+        builder: (context, cart, child) {
+          final hasItemsInCart = cart.totalItems > 0;
+
+          return SafeArea(
+            child: Container(
+              color: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: disableAddToCart ? null : _addToCart,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primaryGreenColor,
+                        side: const BorderSide(
+                          color: AppColors.primaryGreenColor,
+                        ),
+                      ),
+                      child: Text(addToCartLabel),
                     ),
                   ),
-                  child: Text(addToCartLabel),
-                ),
+                  if (hasItemsInCart) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.of(context).pushNamed('/cart'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryGreenColor,
+                          foregroundColor: Colors.white,
+                        ),
+                        child: const Text('View cart'),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(context).pushNamed('/cart'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryGreenColor,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text('Go to cart'),
-                ),
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
       body: FutureBuilder<ProductDetailModel>(
         future: _productDetailFuture,
@@ -1066,10 +1074,17 @@ class _ProductDetailBody extends StatelessWidget {
               const SizedBox(height: 12),
               if (stock != null) ...[
                 Text(
-                  stock <= 0 ? 'Out of stock' : 'In stock: $stock',
+                  stock <= 0
+                      ? 'Out of stock'
+                      : stock <= 5
+                          ? 'Only $stock left in stock'
+                          : 'In stock',
                   style: TextStyle(
-                    color:
-                        stock <= 0 ? Colors.red : AppColors.primaryGreenColor,
+                    color: stock <= 0
+                        ? Colors.red
+                        : stock <= 5
+                            ? Colors.orange.shade800
+                            : AppColors.primaryGreenColor,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

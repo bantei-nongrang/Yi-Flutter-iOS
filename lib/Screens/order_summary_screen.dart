@@ -453,7 +453,9 @@ class _ProductDetailsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final products = order.products;
-    final canReview = order.orderStatus.trim().toLowerCase() == 'delivered';
+    final isOrderDelivered = _isDeliveredStatus(order.orderStatus);
+    final canReview = isOrderDelivered ||
+        products.any((product) => _isDeliveredStatus(product.orderStatus));
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
       padding: const EdgeInsets.all(12),
@@ -477,7 +479,8 @@ class _ProductDetailsCard extends StatelessWidget {
                 for (var index = 0; index < products.length; index++) ...[
                   _ProductLineItem(
                     product: products[index],
-                    canReview: canReview,
+                    canReview: isOrderDelivered ||
+                        _isDeliveredStatus(products[index].orderStatus),
                     currentUserName: currentUserName,
                     onCancelPressed: () => onCancelPressed(products[index]),
                   ),
@@ -640,13 +643,15 @@ class _ProductLineItem extends StatelessWidget {
                                     Navigator.of(context).pushNamed(
                                       '/order/track',
                                       arguments: {
-                                        'order_detail_id': product.orderDetailId,
+                                        'order_detail_id':
+                                            product.orderDetailId,
                                         'product_name': product.productName,
                                       },
                                     );
                                   }
                                 : null,
-                            icon: const Icon(Icons.location_on_outlined, size: 18),
+                            icon: const Icon(Icons.location_on_outlined,
+                                size: 18),
                             label: const Text('Track'),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primaryGreenColor,
@@ -698,6 +703,12 @@ Color _statusColor(String status) {
     return Colors.orange.shade700;
   }
   return AppColors.primaryColor;
+}
+
+bool _isDeliveredStatus(String status) {
+  final normalized =
+      status.trim().toLowerCase().replaceAll(RegExp(r'[_-]+'), ' ');
+  return normalized.split(' ').contains('delivered');
 }
 
 class _StatusChip extends StatelessWidget {
@@ -1020,12 +1031,15 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
     required String initialReview,
     required String confirmLabel,
   }) async {
-    final reviewController = TextEditingController(text: initialReview);
     var selectedRating = initialRating;
 
-    final result = await showDialog<_ReviewEditorResult>(
+    return showDialog<_ReviewEditorResult>(
       context: context,
       builder: (dialogContext) {
+        final reviewController = TextEditingController(
+          text: initialReview,
+        );
+
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
@@ -1039,6 +1053,7 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
                       children: List.generate(5, (index) {
                         final rating = index + 1;
                         final isSelected = rating <= selectedRating;
+
                         return GestureDetector(
                           onTap: () {
                             setDialogState(() {
@@ -1071,7 +1086,9 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(null),
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop(null);
+                  },
                   child: const Text('Cancel'),
                 ),
                 ElevatedButton(
@@ -1095,9 +1112,6 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
         );
       },
     );
-
-    reviewController.dispose();
-    return result;
   }
 
   @override

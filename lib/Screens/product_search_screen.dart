@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:yi_app/Models/product_detail_arguments.dart';
 import 'package:yi_app/Models/product_list_item_model.dart';
 import 'package:yi_app/Services/product_api_service.dart';
 
@@ -29,6 +30,7 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
 
   final ProductApiService _searchApiService = ProductApiService();
   late final TextEditingController _searchController;
+  late final FocusNode _searchFocusNode;
   Timer? _debounce;
   int _requestToken = 0;
 
@@ -43,6 +45,7 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
   void initState() {
     super.initState();
     _searchController = TextEditingController(text: widget.initialQuery);
+    _searchFocusNode = FocusNode()..addListener(_onSearchFocusChanged);
     _loadProducts();
   }
 
@@ -50,7 +53,14 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
   void dispose() {
     _debounce?.cancel();
     _searchController.dispose();
+    _searchFocusNode
+      ..removeListener(_onSearchFocusChanged)
+      ..dispose();
     super.dispose();
+  }
+
+  void _onSearchFocusChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadProducts() async {
@@ -164,9 +174,31 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
   }
 
   void _onQueryChanged(String value) {
-    setState(() {});
+    _requestToken++;
+    setState(() {
+      _suggestions = const [];
+      _isLoading = value.trim().isNotEmpty;
+    });
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 350), _loadProducts);
+  }
+
+  void _openSuggestedProduct(ProductListItemModel product) {
+    final query = _searchController.text.trim();
+    if (query.isNotEmpty) _addRecentSearch(query);
+
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).pushNamed(
+      '/product/detail',
+      arguments: ProductDetailArguments(
+        productId: product.detailProductId,
+        productName: product.productName,
+        price: product.sellingPrice,
+        imageUrl: product.imageUrl,
+        stock: product.stock,
+        size: product.size,
+      ),
+    );
   }
 
   void _submitSearch([String? value]) {
@@ -256,6 +288,9 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
     const searchCardHeight = 250.0;
     final inlineSuggestion = _inlineSuggestion;
     final showRecentSearches = query.isEmpty && _recentSearches.isNotEmpty;
+    final showSuggestionMode = query.isNotEmpty && _searchFocusNode.hasFocus;
+    final showSuggestions =
+        showSuggestionMode && _suggestions.isNotEmpty;
 
     return Scaffold(
       backgroundColor: AppColors.greyWhiteColor,
@@ -359,6 +394,7 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                         TextField(
                           autofocus: true,
                           controller: _searchController,
+                          focusNode: _searchFocusNode,
                           textInputAction: TextInputAction.search,
                           onChanged: _onQueryChanged,
                           onSubmitted: _submitSearch,
@@ -463,10 +499,38 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                     ),
                   ),
                 ),
+              if (showSuggestions)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: _SearchSuggestionsPanel(
+                      query: query,
+                      products: _suggestions,
+                      onSearch: () => _submitSearch(query),
+                      onSelectProduct: _openSuggestedProduct,
+                    ),
+                  ),
+                ),
               const SliverToBoxAdapter(
                 child: SizedBox(height: 8),
               ),
-              if (_isLoading && _products.isEmpty)
+              if (showSuggestionMode && _isLoading)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                )
+              else if (showSuggestionMode && _suggestions.isEmpty)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: Center(child: Text('No matching products found')),
+                  ),
+                )
+              else if (showSuggestions)
+                const SliverToBoxAdapter(child: SizedBox.shrink())
+              else if (_isLoading && _products.isEmpty)
                 const SliverFillRemaining(
                   hasScrollBody: false,
                   child: Center(child: CircularProgressIndicator()),
@@ -584,6 +648,144 @@ class _RecentSearchPanel extends StatelessWidget {
                   ),
               ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchSuggestionsPanel extends StatelessWidget {
+  const _SearchSuggestionsPanel({
+    required this.query,
+    required this.products,
+    required this.onSearch,
+    required this.onSelectProduct,
+  });
+
+  final String query;
+  final List<ProductListItemModel> products;
+  final VoidCallback onSearch;
+  final ValueChanged<ProductListItemModel> onSelectProduct;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: const BorderSide(color: Color(0xffE6E8EE)),
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(10),
+            ),
+            onTap: onSearch,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              child: Row(
+                children: [
+                  const Icon(Icons.search, size: 20),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Search for "$query"',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const Icon(Icons.arrow_forward_ios, size: 14),
+                ],
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+          for (var index = 0; index < products.length; index++) ...[
+            _ProductSuggestionTile(
+              product: products[index],
+              onTap: () => onSelectProduct(products[index]),
+            ),
+            if (index < products.length - 1)
+              const Divider(height: 1, indent: 72),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ProductSuggestionTile extends StatelessWidget {
+  const _ProductSuggestionTile({
+    required this.product,
+    required this.onTap,
+  });
+
+  final ProductListItemModel product;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final details = [product.brandName, product.size]
+        .where((item) => item.trim().isNotEmpty)
+        .join(' - ');
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox(
+                width: 46,
+                height: 46,
+                child: product.imageUrl == null || product.imageUrl!.isEmpty
+                    ? const ColoredBox(
+                        color: Color(0xffF3F6FB),
+                        child: Icon(Icons.shopping_bag_outlined),
+                      )
+                    : Image.network(
+                        product.imageUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const ColoredBox(
+                          color: Color(0xffF3F6FB),
+                          child: Icon(Icons.shopping_bag_outlined),
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    product.productName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  if (details.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      details,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.arrow_forward_ios, size: 14),
           ],
         ),
       ),
