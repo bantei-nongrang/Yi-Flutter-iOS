@@ -892,7 +892,7 @@ class _ProductLineItem extends StatelessWidget {
           deliveredDate: deliveredDate,
           cancelReason: cancelReason,
           canCancel: _canCancel,
-          showCancel: !_isCancelled,
+          showCancel: !_isCancelled && !_isDeliveredStatus(product.orderStatus),
           canTrack: _canTrackProduct,
           onCancelPressed: onCancelPressed,
           onTrackPressed: onTrackPressed,
