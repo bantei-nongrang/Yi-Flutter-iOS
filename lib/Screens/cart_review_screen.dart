@@ -66,11 +66,12 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
       );
 
       if (!mounted) return;
+      final deliveryAddress = summary.deliveryAddress;
       setState(() {
         _summary = summary;
         _emptyStateLogoUrl = summary.emptyLogoUrl;
-        if (summary.deliveryAddress != null) {
-          _address = summary.deliveryAddress!;
+        if (deliveryAddress != null) {
+          _address = _preserveAddressFlags(deliveryAddress, _address);
         }
       });
     } on DioException catch (exception) {
@@ -233,7 +234,7 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
 
       if (!mounted) return;
       setState(() {
-        _address = updatedAddress;
+        _address = _preserveAddressFlags(updatedAddress, result);
       });
       await _loadSummary();
     } on DioException catch (exception) {
@@ -253,6 +254,20 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
         exception.toString().replaceFirst('Bad state: ', ''),
       );
     }
+  }
+
+  UserAddress _preserveAddressFlags(
+    UserAddress incomingAddress,
+    UserAddress selectedAddress,
+  ) {
+    if (incomingAddress.id != selectedAddress.id) return incomingAddress;
+
+    return incomingAddress.copyWith(
+      isActive: incomingAddress.isActive ?? selectedAddress.isActive,
+      isPrimary: selectedAddress.isPrimary == true
+          ? true
+          : incomingAddress.isPrimary ?? selectedAddress.isPrimary,
+    );
   }
 
   void _showMessage(String message) {

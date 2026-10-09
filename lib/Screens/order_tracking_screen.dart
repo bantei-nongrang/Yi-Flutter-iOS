@@ -21,30 +21,62 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   final AuthTokenStorage _authTokenStorage = AuthTokenStorage();
   final OrderApiService _orderApiService = OrderApiService();
   final Map<String, String> _placeNameCache = {};
-  late final int? _orderDetailId;
+  late final int? _trackingId;
+  late final bool _isOrderTracking;
   late final String _productName;
   late Future<OrderTrackingModel?> _trackingFuture;
 
   @override
   void initState() {
     super.initState();
-    _orderDetailId = _extractOrderDetailId(widget.arguments);
+    _trackingId = _extractTrackingId(widget.arguments);
+    _isOrderTracking = _extractIsOrderTracking(widget.arguments);
     _productName = _extractProductName(widget.arguments);
     _trackingFuture = _resolveTracking();
   }
 
-  int? _extractOrderDetailId(Object? arguments) {
+  int? _extractTrackingId(Object? arguments) {
     if (arguments is int) return arguments;
     if (arguments is String) return int.tryParse(arguments);
     if (arguments is Map) {
-      final raw = arguments['order_detail_id'] ??
-          arguments['orderDetailId'] ??
-          arguments['order_item_id'] ??
-          arguments['orderItemId'] ??
-          arguments['id'];
+      final isOrderTracking = _extractIsOrderTracking(arguments);
+      final raw = isOrderTracking
+          ? arguments['order_id'] ??
+              arguments['orderId'] ??
+              arguments['id']
+          : arguments['order_detail_id'] ??
+              arguments['orderDetailId'] ??
+              arguments['order_item_id'] ??
+              arguments['orderItemId'] ??
+              arguments['id'];
       return int.tryParse(raw?.toString() ?? '');
     }
     return null;
+  }
+
+  bool _extractIsOrderTracking(Object? arguments) {
+    if (arguments is Map) {
+      final rawType =
+          arguments['tracking_type'] ?? arguments['trackingType'] ?? '';
+      final trackingType = rawType.toString().trim().toLowerCase();
+      if (trackingType == 'product' || trackingType == 'single') {
+        return false;
+      }
+      if (trackingType == 'order' || trackingType == 'all') {
+        return true;
+      }
+
+      final hasOrderId =
+          arguments['order_id'] != null || arguments['orderId'] != null;
+      final hasOrderDetailId = arguments['order_detail_id'] != null ||
+          arguments['orderDetailId'] != null ||
+          arguments['order_item_id'] != null ||
+          arguments['orderItemId'] != null;
+      if (hasOrderId && !hasOrderDetailId) return true;
+      if (hasOrderDetailId && !hasOrderId) return false;
+    }
+
+    return true;
   }
 
   String _extractProductName(Object? arguments) {
@@ -57,8 +89,8 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   }
 
   Future<OrderTrackingModel?> _resolveTracking() async {
-    final orderDetailId = _orderDetailId;
-    if (orderDetailId == null || orderDetailId <= 0) return null;
+    final trackingId = _trackingId;
+    if (trackingId == null || trackingId <= 0) return null;
 
     final sanctumToken = await _authTokenStorage.readSanctumToken();
     if (sanctumToken == null || sanctumToken.isEmpty) {
@@ -67,7 +99,8 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
 
     return _orderApiService.fetchOrderTracking(
       sanctumToken: sanctumToken,
-      orderDetailId: orderDetailId,
+      trackingId: trackingId,
+      isOrderTracking: _isOrderTracking,
     );
   }
 
@@ -114,7 +147,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final orderDetailId = _orderDetailId;
+    final trackingId = _trackingId;
     final title = _productName.isEmpty ? 'Track Order' : _productName;
 
     return Scaffold(
@@ -127,7 +160,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         surfaceTintColor: Colors.white,
         title: Text(title),
       ),
-      body: orderDetailId == null || orderDetailId <= 0
+      body: trackingId == null || trackingId <= 0
           ? _buildEmptyState(
               icon: Icons.location_off_outlined,
               title: 'Tracking unavailable',

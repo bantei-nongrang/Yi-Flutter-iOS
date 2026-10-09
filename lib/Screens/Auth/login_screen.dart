@@ -65,7 +65,7 @@ class _LoginScreenState extends State<LoginScreen>
                   ),
                   const SizedBox(height: 28),
                   const Text(
-                    'Welcome to Yi Shop!',
+                    'Welcome to Yï Shop!',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 22,

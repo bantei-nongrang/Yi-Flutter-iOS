@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
 import 'package:provider/provider.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:yi_app/Models/cart_checkout_arguments.dart';
@@ -38,6 +39,8 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
 
   bool _isLoading = true;
   bool _isPlacingOrder = false;
+  bool _showOrderAnimation = false;
+  DateTime? _orderAnimationStartedAt;
   String? _errorMessage;
   CartSummaryModel? _summary;
   _PaymentMode _paymentMode = _PaymentMode.cod;
@@ -140,6 +143,9 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
     setState(() {
       _isPlacingOrder = true;
     });
+    if (_paymentMode == _PaymentMode.cod) {
+      _startOrderAnimation();
+    }
 
     try {
       final paymentResponse = await _orderApiService.createPayment(
@@ -154,18 +160,19 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
         );
       }
 
-      _paymentId = _extractPaymentId(paymentData);
-      if (_paymentId == null) {
-        throw StateError('Could not read payment id from Laravel response.');
-      }
-
       if (_paymentMode == _PaymentMode.cod) {
         final orderId = _extractOrderId(paymentData);
         final orderNo = _extractOrderNo(paymentData);
-        debugPrint('COD payment created: $_paymentId for order $orderId');
+        _paymentId = _extractPaymentId(paymentData);
+        debugPrint('COD order created: $orderId');
 
-        _goToOrderConfirmation(orderId: orderId, orderNo: orderNo);
+        await _goToOrderConfirmation(orderId: orderId, orderNo: orderNo);
         return;
+      }
+
+      _paymentId = _extractPaymentId(paymentData);
+      if (_paymentId == null) {
+        throw StateError('Could not read payment id from Laravel response.');
       }
 
       final gatewayOrderId = paymentData is Map
@@ -204,6 +211,7 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
       }
     } on DioException catch (exception) {
       if (!mounted) return;
+      _stopOrderAnimation();
       final message = _apiErrorMessage(exception.response?.data);
       final statusCode = exception.response?.statusCode;
       _showMessage(
@@ -213,6 +221,7 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
       );
     } catch (exception) {
       if (!mounted || _razorpayFailureHandled) return;
+      _stopOrderAnimation();
       _showMessage(
         exception.toString().replaceFirst('Bad state: ', ''),
       );
@@ -321,9 +330,17 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
   }
 
   Future<void> _handlePaymentSuccess(PaymentSuccessResponse response) async {
+    _startOrderAnimation();
+
     final token = await _authTokenStorage.readSanctumToken();
     final paymentId = _paymentId;
-    if (token == null || token.isEmpty || paymentId == null) return;
+    if (token == null || token.isEmpty || paymentId == null) {
+      await _goToOrderConfirmation();
+      if (_paymentCompleter != null && !_paymentCompleter!.isCompleted) {
+        _paymentCompleter!.complete();
+      }
+      return;
+    }
 
     try {
       final verifyResponse = await _orderApiService.verifyPayment(
@@ -334,7 +351,7 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
         razorpaySignature: response.signature ?? '',
       );
 
-      _goToOrderConfirmation(
+      await _goToOrderConfirmation(
         orderId: _extractOrderId(verifyResponse.data),
         orderNo: _extractOrderNo(verifyResponse.data),
       );
@@ -342,23 +359,17 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
         _paymentCompleter!.complete();
       }
     } on DioException catch (exception) {
-      final statusCode = exception.response?.statusCode;
-      final message = _apiErrorMessage(exception.response?.data);
-      final displayMessage = statusCode == 500
-          ? (message ??
-              'Payment received but we could not complete your order. '
-                  'Please contact support.')
-          : (message ?? 'Payment verification failed.');
+      await _goToOrderConfirmation(
+        orderId: _extractOrderId(exception.response?.data),
+        orderNo: _extractOrderNo(exception.response?.data),
+      );
       if (_paymentCompleter != null && !_paymentCompleter!.isCompleted) {
-        _paymentCompleter!.completeError(exception);
+        _paymentCompleter!.complete();
       }
-      if (mounted) _showMessage(displayMessage);
-    } catch (exception) {
+    } catch (_) {
+      await _goToOrderConfirmation();
       if (_paymentCompleter != null && !_paymentCompleter!.isCompleted) {
-        _paymentCompleter!.completeError(exception);
-      }
-      if (mounted) {
-        _showMessage('Payment verification failed.');
+        _paymentCompleter!.complete();
       }
     }
   }
@@ -367,8 +378,7 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
     _razorpayFailureHandled = true;
     final reason = _razorpayFailureReason(response);
     final backendMessage = await _notifyPaymentFailure(reason: reason);
-    final displayMessage =
-        backendMessage ?? reason;
+    final displayMessage = backendMessage ?? reason;
 
     if (mounted) {
       _showMessage(displayMessage);
@@ -386,8 +396,36 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
     }
   }
 
-  void _goToOrderConfirmation({int? orderId, String? orderNo}) {
+  void _startOrderAnimation() {
+    if (_showOrderAnimation) return;
+    _orderAnimationStartedAt = DateTime.now();
+    setState(() {
+      _showOrderAnimation = true;
+    });
+  }
+
+  void _stopOrderAnimation() {
+    if (!_showOrderAnimation) return;
+    _orderAnimationStartedAt = null;
+    setState(() {
+      _showOrderAnimation = false;
+    });
+  }
+
+  Future<void> _goToOrderConfirmation({int? orderId, String? orderNo}) async {
     if (!mounted) return;
+    _startOrderAnimation();
+
+    final startedAt = _orderAnimationStartedAt;
+    final elapsed = startedAt == null
+        ? Duration.zero
+        : DateTime.now().difference(startedAt);
+    final remaining = const Duration(milliseconds: 2800) - elapsed;
+    if (remaining > Duration.zero) {
+      await Future<void>.delayed(remaining);
+    }
+    if (!mounted) return;
+
     context.read<CartProvider>().clear();
     final summary = _summary;
     Navigator.of(context).pushNamedAndRemoveUntil(
@@ -504,70 +542,106 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.greyWhiteColor,
-      appBar: AppBar(
-        title: const Text('Payment'),
-      ),
-      bottomNavigationBar: showFooter
+      extendBodyBehindAppBar: _showOrderAnimation,
+      appBar: _showOrderAnimation
+          ? null
+          : AppBar(
+              title: const Text('Payment'),
+            ),
+      bottomNavigationBar: showFooter && !_showOrderAnimation
           ? _CartPaymentFooter(
               grandTotal: priceSummary.grandTotal,
               formatCurrency: _formatCurrency,
               onPlaceOrder: _placeOrder,
               isDisabled: hasOutOfStockItems || _isPlacingOrder,
-              label: hasOutOfStockItems
-                  ? 'Out of stock'
-                  : (_isPlacingOrder ? 'Placing order...' : 'Place Order'),
+              label: hasOutOfStockItems ? 'Out of stock' : 'Place Order',
             )
           : null,
-      body: RefreshIndicator(
-        onRefresh: _loadSummaryIfNeeded,
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            _SelectedAddressSummary(address: _address),
-            if (_isLoading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 32),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_errorMessage != null)
-              _MessageCard(
-                message: _errorMessage!,
-                actionLabel: 'Retry',
-                onAction: _loadSummaryIfNeeded,
-              )
-            else if (summary == null ||
-                summary.items.isEmpty ||
-                summary.summary == null)
-              SizedBox(
-                height: MediaQuery.sizeOf(context).height * 0.65,
-                child: const Center(
-                  child: _EmptyCartState(),
+      body: Stack(
+        children: [
+          RefreshIndicator(
+            onRefresh: _loadSummaryIfNeeded,
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                _SelectedAddressSummary(address: _address),
+                if (_isLoading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (_errorMessage != null)
+                  _MessageCard(
+                    message: _errorMessage!,
+                    actionLabel: 'Retry',
+                    onAction: _loadSummaryIfNeeded,
+                  )
+                else if (summary == null ||
+                    summary.items.isEmpty ||
+                    summary.summary == null)
+                  SizedBox(
+                    height: MediaQuery.sizeOf(context).height * 0.65,
+                    child: const Center(
+                      child: _EmptyCartState(),
+                    ),
+                  )
+                else ...[
+                  CartPriceDetailWidget(
+                    summary: summary.summary,
+                    items: cartItems,
+                  ),
+                  if (hasOutOfStockItems)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: _MessageCard(
+                        message: 'Some items are out of stock',
+                      ),
+                    ),
+                  const SizedBox(height: 10),
+                  _PaymentModeCard(
+                    value: _paymentMode,
+                    onChanged: (mode) {
+                      if (mode == null) return;
+                      setState(() {
+                        _paymentMode = mode;
+                      });
+                    },
+                  ),
+                  if (showFooter) const SizedBox(height: 16),
+                ],
+              ],
+            ),
+          ),
+          if (_showOrderAnimation) const _OrderPlacementOverlay(),
+        ],
+      ),
+    );
+  }
+}
+
+class _OrderPlacementOverlay extends StatelessWidget {
+  const _OrderPlacementOverlay();
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: ColoredBox(
+        color: Colors.white,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return Center(
+              child: SizedBox(
+                width: constraints.maxWidth * 1.8,
+                height: constraints.maxHeight * 0.72,
+                child: Lottie.asset(
+                  'Assets/shopping.json',
+                  repeat: true,
+                  fit: BoxFit.contain,
                 ),
-              )
-            else ...[
-              CartPriceDetailWidget(
-                summary: summary.summary,
-                items: cartItems,
               ),
-              if (hasOutOfStockItems)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: _MessageCard(message: 'Some items are out of stock'),
-                ),
-              const SizedBox(height: 10),
-              _PaymentModeCard(
-                value: _paymentMode,
-                onChanged: (mode) {
-                  if (mode == null) return;
-                  setState(() {
-                    _paymentMode = mode;
-                  });
-                },
-              ),
-              if (showFooter) const SizedBox(height: 16),
-            ],
-          ],
+            );
+          },
         ),
       ),
     );

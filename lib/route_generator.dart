@@ -170,8 +170,14 @@ class AppRouter {
           animationDirection: AnimationDirection.rightToLeft,
         );
       case "/order/invoice":
+        final arguments = settings.arguments;
+        final filePath = arguments is Map
+            ? (arguments['file_path'] ?? arguments['filePath'])?.toString()
+            : arguments is String
+                ? arguments
+                : null;
         return ScalePageRoute(
-          builder: (_) => const ViewOrderInvoiceScreen(),
+          builder: (_) => ViewOrderInvoiceScreen(filePath: filePath),
           animationDirection: AnimationDirection.rightToLeft,
         );
       case "/order/confirm":

@@ -23,7 +23,7 @@ class OrdersScreen extends StatefulWidget {
 class _OrdersScreenState extends State<OrdersScreen> {
   final AuthTokenStorage _authTokenStorage = AuthTokenStorage();
   final OrderApiService _orderApiService = OrderApiService();
-  late Future<List<OrderListItemModel>> _ordersFuture;
+  late Future<OrderListResponseModel> _ordersFuture;
   bool _didAutoOpenTargetOrder = false;
 
   int? get _resolvedTargetOrderId => _extractOrderId(widget.arguments);
@@ -34,7 +34,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     _ordersFuture = _fetchOrders();
   }
 
-  Future<List<OrderListItemModel>> _fetchOrders() async {
+  Future<OrderListResponseModel> _fetchOrders() async {
     final sanctumToken = await _authTokenStorage.readSanctumToken();
     if (sanctumToken == null || sanctumToken.isEmpty) {
       throw StateError('Please login to view orders');
@@ -84,7 +84,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         automaticallyImplyLeading: true,
         title: const Text('Orders'),
       ),
-      body: FutureBuilder<List<OrderListItemModel>>(
+      body: FutureBuilder<OrderListResponseModel>(
         future: _ordersFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -120,7 +120,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
             );
           }
 
-          final orders = snapshot.data ?? [];
+          final ordersResponse = snapshot.data;
+          final orders = ordersResponse?.orders ?? [];
           final targetOrderId = _resolvedTargetOrderId;
           if (!_didAutoOpenTargetOrder &&
               targetOrderId != null &&
@@ -142,9 +143,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: BouncingScrollPhysics(),
                 ),
-                children: const [
-                  SizedBox(height: 140),
-                  Center(child: Text('No orders found')),
+                children: [
+                  SizedBox(
+                    height: MediaQuery.sizeOf(context).height * 0.68,
+                    child: const _EmptyOrdersState(),
+                  ),
                 ],
               ),
             );
@@ -171,6 +174,51 @@ class _OrdersScreenState extends State<OrdersScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _EmptyOrdersState extends StatelessWidget {
+  const _EmptyOrdersState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(
+              'Assets/no-order.png',
+              width: 180,
+              height: 180,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Nothing here yet',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.w800,
+                color: Colors.black,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              "Let's get something delivered!",
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.4,
+                color: Colors.grey.shade700,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -276,7 +324,8 @@ class _OrderCard extends StatelessWidget {
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.primaryColor,
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 ),
                 child: const Text('View Order'),
               ),

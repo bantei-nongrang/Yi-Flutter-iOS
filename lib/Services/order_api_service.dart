@@ -19,12 +19,17 @@ class OrderApiService {
 
   static const String orderTrackingUrl = String.fromEnvironment(
     'LARAVEL_ORDER_TRACKING_URL',
-    defaultValue: '${AuthApiService.apiBaseUrl}/orders',
+    defaultValue: '${AuthApiService.apiBaseUrl}/all_orders',
+  );
+
+  static const String singleOrderTrackingUrl = String.fromEnvironment(
+    'LARAVEL_SINGLE_ORDER_TRACKING_URL',
+    defaultValue: '${AuthApiService.apiBaseUrl}/single_orders',
   );
 
   final Dio _dio;
 
-  Future<List<OrderListItemModel>> fetchOrders({
+  Future<OrderListResponseModel> fetchOrders({
     required String sanctumToken,
   }) async {
     debugPrint('Fetch orders request: $ordersUrl');
@@ -84,9 +89,11 @@ class OrderApiService {
 
   Future<OrderTrackingModel> fetchOrderTracking({
     required String sanctumToken,
-    required int orderDetailId,
+    required int trackingId,
+    bool isOrderTracking = true,
   }) async {
-    final url = '$orderTrackingUrl/$orderDetailId/courier-location';
+    final baseUrl = isOrderTracking ? orderTrackingUrl : singleOrderTrackingUrl;
+    final url = '$baseUrl/$trackingId/courier-location';
     debugPrint('Fetch order tracking request: $url');
 
     try {
@@ -258,9 +265,10 @@ class OrderApiService {
     );
   }
 
-  List<OrderListItemModel> _extractOrders(dynamic responseData) {
+  OrderListResponseModel _extractOrders(dynamic responseData) {
+    final emptyState = _extractEmptyOrderState(responseData);
     final rawOrders = _extractOrderListResponse(responseData);
-    return rawOrders
+    final orders = rawOrders
         .whereType<Map>()
         .map(
           (order) => OrderListItemModel.fromJson(
@@ -268,6 +276,12 @@ class OrderApiService {
           ),
         )
         .toList();
+
+    return OrderListResponseModel(
+      orders: orders,
+      emptyOrderLogo: emptyState.emptyOrderLogo,
+      message: emptyState.message,
+    );
   }
 
   List<dynamic> _extractOrderListResponse(dynamic responseData) {
@@ -278,6 +292,13 @@ class OrderApiService {
     if (responseData is Map) {
       final data = responseData['data'];
       if (data is List) return data;
+      if (data is Map) {
+        final dataOrders = data['orders'];
+        if (dataOrders is List) return dataOrders;
+
+        final dataPayload = data['payload'];
+        if (dataPayload is List) return dataPayload;
+      }
 
       final orders = responseData['orders'];
       if (orders is List) return orders;
@@ -288,6 +309,45 @@ class OrderApiService {
 
     return const [];
   }
+
+  _EmptyOrderState _extractEmptyOrderState(dynamic responseData) {
+    if (responseData is! Map) return const _EmptyOrderState();
+
+    final data = responseData['data'];
+    final source = data is Map ? data : responseData;
+    final isEmpty = source['is_empty'] == true ||
+        source['isEmpty'] == true ||
+        source['empty'] == true;
+    if (!isEmpty) return const _EmptyOrderState();
+
+    return _EmptyOrderState(
+      emptyOrderLogo: source['empty_order_logo']?.toString() ??
+          source['emptyOrderLogo']?.toString(),
+      message: source['message']?.toString(),
+    );
+  }
+}
+
+class OrderListResponseModel {
+  const OrderListResponseModel({
+    required this.orders,
+    this.emptyOrderLogo,
+    this.message,
+  });
+
+  final List<OrderListItemModel> orders;
+  final String? emptyOrderLogo;
+  final String? message;
+}
+
+class _EmptyOrderState {
+  const _EmptyOrderState({
+    this.emptyOrderLogo,
+    this.message,
+  });
+
+  final String? emptyOrderLogo;
+  final String? message;
 }
 
 class OrderTrackingModel {

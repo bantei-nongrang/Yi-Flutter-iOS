@@ -139,8 +139,6 @@ class MainApp extends StatefulWidget {
 class _MainAppState extends State<MainApp> {
   @override
   Widget build(BuildContext context) {
-    precacheImage(const AssetImage("Assets/Images/gift.jpg"), context);
-
     return ChangeNotifierProvider(
       create: (_) => CartProvider(),
       child: MaterialApp(

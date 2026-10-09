@@ -5,6 +5,7 @@ class OrderDetailModel {
     required this.orderStatus,
     required this.orderedAt,
     required this.deliveryTime,
+    required this.trackOrder,
     required this.paymentMethod,
     required this.productCount,
     required this.product,
@@ -19,6 +20,7 @@ class OrderDetailModel {
   final String orderStatus;
   final String orderedAt;
   final String deliveryTime;
+  final bool trackOrder;
   final String paymentMethod;
   final int productCount;
   final String? cancelReason;
@@ -53,6 +55,7 @@ class OrderDetailModel {
       cancelReason: json['cancel_reason']?.toString(),
       orderedAt: json['ordered_at']?.toString() ?? '',
       deliveryTime: json['delivery_time']?.toString() ?? '',
+      trackOrder: _parseBool(json['track_order'] ?? json['trackOrder']),
       paymentMethod: json['payment_method']?.toString() ?? '',
       productCount:
           _parseNullableInt(json['product_count'] ?? json['productCount']) ??
@@ -82,6 +85,7 @@ class OrderDetailProductModel {
     required this.orderStatus,
     required this.deliveredDate,
     required this.deliveryTime,
+    required this.trackProduct,
     required this.cancelReason,
     required this.quantity,
     required this.unitPrice,
@@ -97,6 +101,7 @@ class OrderDetailProductModel {
   final String orderStatus;
   final String? deliveredDate;
   final String? deliveryTime;
+  final bool trackProduct;
   final String? cancelReason;
   final int quantity;
   final String unitPrice;
@@ -113,6 +118,7 @@ class OrderDetailProductModel {
       orderStatus: '',
       deliveredDate: null,
       deliveryTime: null,
+      trackProduct: false,
       cancelReason: null,
       quantity: 0,
       unitPrice: '',
@@ -140,6 +146,7 @@ class OrderDetailProductModel {
       ),
       deliveredDate: json['delivered_date']?.toString(),
       deliveryTime: json['delivery_time']?.toString(),
+      trackProduct: _parseBool(json['track_product'] ?? json['trackProduct']),
       cancelReason: json['cancel_reason']?.toString(),
       quantity: _parseInt(json['quantity']),
       unitPrice: json['unit_price']?.toString() ?? '',
@@ -277,6 +284,14 @@ int? _parseNullableInt(dynamic value) {
   if (value is int) return value;
   if (value is double) return value.round();
   return int.tryParse(value?.toString() ?? '');
+}
+
+bool _parseBool(dynamic value) {
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+
+  final normalized = value?.toString().trim().toLowerCase() ?? '';
+  return normalized == 'true' || normalized == '1' || normalized == 'yes';
 }
 
 String _extractOrderStatus(dynamic value) {

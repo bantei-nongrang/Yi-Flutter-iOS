@@ -1161,40 +1161,86 @@ class _ProductDetailBody extends StatelessWidget {
               _ProductDescriptionCard(
                 description: description,
               ),
+              if (reviews.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                _ReviewsSection(reviews: reviews),
+              ],
               if (similarProducts.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 _SimilarProductsSection(products: similarProducts),
               ],
-              if (reviews.isNotEmpty) ...[
-                const SizedBox(height: 20),
-                const Text(
-                  'Reviews',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: reviews.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final review = reviews[index];
-                    return _ReviewCard(
-                      review: review,
-                      canEdit: false,
-                      onEdit: () {},
-                      onDelete: () {},
-                    );
-                  },
-                ),
-              ],
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _ReviewsSection extends StatefulWidget {
+  const _ReviewsSection({required this.reviews});
+
+  final List<ProductReviewModel> reviews;
+
+  @override
+  State<_ReviewsSection> createState() => _ReviewsSectionState();
+}
+
+class _ReviewsSectionState extends State<_ReviewsSection> {
+  static const int _collapsedReviewCount = 2;
+  bool _showAllReviews = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reviews = widget.reviews;
+    final hasMoreReviews = reviews.length > _collapsedReviewCount;
+    final visibleReviews = _showAllReviews || !hasMoreReviews
+        ? reviews
+        : reviews.take(_collapsedReviewCount).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Reviews',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+        ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: visibleReviews.length,
+          separatorBuilder: (context, index) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final review = visibleReviews[index];
+            return _ReviewCard(
+              review: review,
+              canEdit: false,
+              onEdit: () {},
+              onDelete: () {},
+            );
+          },
+        ),
+        if (hasMoreReviews) ...[
+          const SizedBox(height: 10),
+          TextButton(
+            onPressed: () {
+              setState(() {
+                _showAllReviews = !_showAllReviews;
+              });
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.primaryColor,
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 36),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(_showAllReviews ? 'View less' : 'View more'),
+          ),
+        ],
       ],
     );
   }

@@ -170,6 +170,9 @@ class _CartScreenState extends State<CartScreen> {
   @override
   Widget build(BuildContext context) {
     final showSelectionUi = _isSelectionMode || _showSelectionUi;
+    final visibleAddresses = _orderedAddressesForSelection();
+    final canContinue = _selectedAddress != null &&
+        !_isAddressDisabled(_selectedAddress!);
 
     if (_errorMessage != null) {
       return Scaffold(
@@ -226,10 +229,12 @@ class _CartScreenState extends State<CartScreen> {
                   message: 'No saved address found.',
                 )
               else
-                for (final address in _addresses)
+                for (final address in visibleAddresses)
                   _AddressChoiceTile(
                     address: address,
                     selected: _selectedAddress?.id == address.id,
+                    disabled: _isAddressDisabled(address),
+                    showDefaultBadge: _isDefaultAddress(address),
                     onSelected: () => _selectAddress(address),
                   ),
               const SizedBox(height: 8),
@@ -243,7 +248,7 @@ class _CartScreenState extends State<CartScreen> {
                 padding: const EdgeInsets.all(12),
                 color: Colors.white,
                 child: ElevatedButton(
-                  onPressed: _selectedAddress == null ? null : _continueToCart,
+                  onPressed: canContinue ? _continueToCart : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryGreenColor,
                     foregroundColor: Colors.white,
@@ -256,6 +261,35 @@ class _CartScreenState extends State<CartScreen> {
         ),
       ),
     );
+  }
+
+  List<UserAddress> _orderedAddressesForSelection() {
+    if (!_isSelectionMode) return _addresses;
+
+    UserAddress? defaultAddress;
+    for (final address in _addresses) {
+      if (_isDefaultAddress(address)) {
+        defaultAddress = address;
+        break;
+      }
+    }
+
+    if (defaultAddress == null) return _addresses;
+
+    final defaultAddressId = defaultAddress.id;
+
+    return [
+      defaultAddress,
+      ..._addresses.where((address) => address.id != defaultAddressId),
+    ];
+  }
+
+  bool _isDefaultAddress(UserAddress address) {
+    return address.isPrimary == true;
+  }
+
+  bool _isAddressDisabled(UserAddress address) {
+    return _isSelectionMode && _isDefaultAddress(address);
   }
 }
 
@@ -283,11 +317,15 @@ class _AddressChoiceTile extends StatelessWidget {
   const _AddressChoiceTile({
     required this.address,
     required this.selected,
+    required this.disabled,
+    required this.showDefaultBadge,
     required this.onSelected,
   });
 
   final UserAddress address;
   final bool selected;
+  final bool disabled;
+  final bool showDefaultBadge;
   final VoidCallback onSelected;
 
   @override
@@ -297,13 +335,31 @@ class _AddressChoiceTile extends StatelessWidget {
       color: Colors.white,
       child: CheckboxListTile(
         value: selected,
-        onChanged: (_) => onSelected(),
-        title: Text(address.fullName),
-        subtitle: Text(
-          address.isPrimary == true
-              ? '${address.summary} - Primary'
-              : address.summary,
+        onChanged: disabled ? null : (_) => onSelected(),
+        title: Row(
+          children: [
+            Expanded(child: Text(address.fullName)),
+            if (showDefaultBadge)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.greyWhiteColor,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text(
+                  'Default',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+          ],
         ),
+        subtitle: Text(address.summary),
         controlAffinity: ListTileControlAffinity.leading,
       ),
     );

@@ -218,14 +218,6 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
     _loadProducts();
   }
 
-  void _acceptInlineSuggestion(String value) {
-    _searchController.text = value;
-    _searchController.selection = TextSelection.collapsed(
-      offset: value.length,
-    );
-    _submitSearch(value);
-  }
-
   void _addRecentSearch(String value) {
     final normalized = value.trim();
     if (normalized.isEmpty) return;
@@ -268,29 +260,13 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
     }
   }
 
-  String? get _inlineSuggestion {
-    final query = _searchController.text.trim();
-    if (query.isEmpty || _suggestions.isEmpty) return null;
-
-    final lowerQuery = query.toLowerCase();
-    for (final product in _suggestions) {
-      final name = product.productName.trim();
-      if (name.length <= query.length) continue;
-      if (name.toLowerCase().startsWith(lowerQuery)) return name;
-    }
-
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
     final query = _searchController.text.trim();
     const searchCardHeight = 250.0;
-    final inlineSuggestion = _inlineSuggestion;
     final showRecentSearches = query.isEmpty && _recentSearches.isNotEmpty;
     final showSuggestionMode = query.isNotEmpty && _searchFocusNode.hasFocus;
-    final showSuggestions =
-        showSuggestionMode && _suggestions.isNotEmpty;
+    final showSuggestions = showSuggestionMode && _suggestions.isNotEmpty;
 
     return Scaffold(
       backgroundColor: AppColors.greyWhiteColor,
@@ -356,90 +332,39 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                         ),
                       ],
                     ),
-                    child: Stack(
-                      alignment: Alignment.centerLeft,
-                      children: [
-                        if (inlineSuggestion != null)
-                          IgnorePointer(
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                left: 64,
-                                right: 86,
-                              ),
-                              child: Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: query,
-                                      style: const TextStyle(
-                                        color: Colors.transparent,
-                                      ),
-                                    ),
-                                    TextSpan(
-                                      text: inlineSuggestion.substring(
-                                        query.length,
-                                      ),
-                                      style: TextStyle(
-                                        color: Colors.grey.shade400,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.clip,
-                                style: const TextStyle(fontSize: 16),
-                              ),
-                            ),
-                          ),
-                        TextField(
-                          autofocus: true,
-                          controller: _searchController,
-                          focusNode: _searchFocusNode,
-                          textInputAction: TextInputAction.search,
-                          onChanged: _onQueryChanged,
-                          onSubmitted: _submitSearch,
-                          decoration: InputDecoration(
-                            hintText: 'Search for milk, bread, chips...',
-                            hintStyle: TextStyle(
-                              color: Colors.grey.shade500,
-                              fontSize: 14,
-                            ),
-                            prefixIcon: Icon(
-                              Icons.search,
-                              color: Colors.grey.shade600,
-                            ),
-                            suffixIcon: _searchController.text.isEmpty
-                                ? null
-                                : Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (inlineSuggestion != null)
-                                        IconButton(
-                                          tooltip: 'Use suggestion',
-                                          icon: const Icon(Icons.north_east),
-                                          onPressed: () =>
-                                              _acceptInlineSuggestion(
-                                            inlineSuggestion,
-                                          ),
-                                        ),
-                                      IconButton(
-                                        icon: const Icon(Icons.clear),
-                                        onPressed: () {
-                                          _searchController.clear();
-                                          setState(() {});
-                                          _loadProducts();
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                            border: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 14,
-                            ),
-                          ),
+                    child: TextField(
+                      autofocus: true,
+                      controller: _searchController,
+                      focusNode: _searchFocusNode,
+                      textInputAction: TextInputAction.search,
+                      onChanged: _onQueryChanged,
+                      onSubmitted: _submitSearch,
+                      decoration: InputDecoration(
+                        hintText: 'Search for milk, bread, chips...',
+                        hintStyle: TextStyle(
+                          color: Colors.grey.shade500,
+                          fontSize: 14,
                         ),
-                      ],
+                        prefixIcon: Icon(
+                          Icons.search,
+                          color: Colors.grey.shade600,
+                        ),
+                        suffixIcon: _searchController.text.isEmpty
+                            ? null
+                            : IconButton(
+                                icon: const Icon(Icons.clear),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() {});
+                                  _loadProducts();
+                                },
+                              ),
+                        border: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -514,22 +439,13 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
               const SliverToBoxAdapter(
                 child: SizedBox(height: 8),
               ),
-              if (showSuggestionMode && _isLoading)
+              if (showSuggestionMode && _isLoading && _products.isEmpty)
                 const SliverToBoxAdapter(
                   child: Padding(
                     padding: EdgeInsets.symmetric(vertical: 32),
                     child: Center(child: CircularProgressIndicator()),
                   ),
                 )
-              else if (showSuggestionMode && _suggestions.isEmpty)
-                const SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 32),
-                    child: Center(child: Text('No matching products found')),
-                  ),
-                )
-              else if (showSuggestions)
-                const SliverToBoxAdapter(child: SizedBox.shrink())
               else if (_isLoading && _products.isEmpty)
                 const SliverFillRemaining(
                   hasScrollBody: false,
@@ -703,13 +619,13 @@ class _SearchSuggestionsPanel extends StatelessWidget {
             ),
           ),
           const Divider(height: 1),
-          for (var index = 0; index < products.length; index++) ...[
+          for (var index = 0; index < products.take(3).length; index++) ...[
             _ProductSuggestionTile(
               product: products[index],
               onTap: () => onSelectProduct(products[index]),
             ),
-            if (index < products.length - 1)
-              const Divider(height: 1, indent: 72),
+            if (index < products.take(3).length - 1)
+              const Divider(height: 1, indent: 46),
           ],
         ],
       ),
@@ -735,30 +651,11 @@ class _ProductSuggestionTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: Row(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: SizedBox(
-                width: 46,
-                height: 46,
-                child: product.imageUrl == null || product.imageUrl!.isEmpty
-                    ? const ColoredBox(
-                        color: Color(0xffF3F6FB),
-                        child: Icon(Icons.shopping_bag_outlined),
-                      )
-                    : Image.network(
-                        product.imageUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const ColoredBox(
-                          color: Color(0xffF3F6FB),
-                          child: Icon(Icons.shopping_bag_outlined),
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(width: 12),
+            Icon(Icons.search, size: 18, color: Colors.grey.shade600),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -767,10 +664,13 @@ class _ProductSuggestionTile extends StatelessWidget {
                     product.productName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   if (details.isNotEmpty) ...[
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
                     Text(
                       details,
                       maxLines: 1,
@@ -785,7 +685,7 @@ class _ProductSuggestionTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            const Icon(Icons.arrow_forward_ios, size: 14),
+            const Icon(Icons.north_east, size: 15),
           ],
         ),
       ),

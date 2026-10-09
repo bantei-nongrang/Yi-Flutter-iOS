@@ -221,7 +221,7 @@ class _HomeScreenFooter extends StatelessWidget {
                 ],
               ),
               child: const Text(
-                'Yi',
+                'Yï',
                 style: TextStyle(
                   color: Colors.black,
                   fontSize: 20,

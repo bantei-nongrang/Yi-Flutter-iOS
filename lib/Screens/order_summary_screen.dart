@@ -1,10 +1,14 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:yi_app/Models/cart_summary_model.dart';
 import 'package:yi_app/Models/order_detail_model.dart';
+import 'package:yi_app/Models/product_detail_arguments.dart';
 import 'package:yi_app/Models/product_detail_model.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/auth_api_service.dart';
+import 'package:yi_app/Services/invoice_pdf_service.dart';
 import 'package:yi_app/Services/order_api_service.dart';
 import 'package:yi_app/Services/product_api_service.dart';
 import 'package:yi_app/app_colors.dart';
@@ -26,10 +30,12 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
   final AuthTokenStorage _authTokenStorage = AuthTokenStorage();
   final AuthApiService _authApiService = AuthApiService();
   final OrderApiService _orderApiService = OrderApiService();
+  final InvoicePdfService _invoicePdfService = InvoicePdfService();
   late final int? _orderDetailId;
   late final String? _orderNo;
   late Future<OrderDetailModel?> _orderDetailFuture;
   Map<String, dynamic>? _currentUserProfile;
+  bool _isDownloadingInvoice = false;
 
   @override
   void initState() {
@@ -104,11 +110,11 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
       throw StateError('Please login to view order details');
     }
 
-    final orders = await _orderApiService.fetchOrders(
+    final ordersResponse = await _orderApiService.fetchOrders(
       sanctumToken: sanctumToken,
     );
 
-    for (final order in orders) {
+    for (final order in ordersResponse.orders) {
       if (order.orderNo.trim() == orderNo) {
         return _fetchOrderDetailById(order.orderId);
       }
@@ -161,6 +167,110 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     setState(() {
       _orderDetailFuture = _resolveOrderDetail();
     });
+  }
+
+  void _openProductDetail(OrderDetailProductModel product) {
+    if (product.productId <= 0) return;
+
+    Navigator.of(context).pushNamed(
+      '/product/detail',
+      arguments: ProductDetailArguments(
+        productId: product.productId,
+        productName: product.productName,
+        price: product.unitPrice,
+        imageUrl: product.productImage,
+      ),
+    );
+  }
+
+  Future<void> _downloadInvoice(OrderDetailModel order) async {
+    if (_isDownloadingInvoice) return;
+
+    if (!_isOrderFullyDelivered(order)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Invoice is available after every item is delivered'),
+        ),
+      );
+      return;
+    }
+
+    try {
+      setState(() {
+        _isDownloadingInvoice = true;
+      });
+
+      final pdfBytes = await _invoicePdfService.buildInvoice(order);
+      final fileName = _invoiceFileName(order);
+      final file = await _saveInvoicePdf(
+        bytes: pdfBytes,
+        fileName: fileName,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Invoice downloaded'),
+          action: SnackBarAction(
+            label: 'Open',
+            onPressed: () {
+              Navigator.of(context).pushNamed(
+                '/order/invoice',
+                arguments: {'file_path': file.path},
+              );
+            },
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to download invoice: $error')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isDownloadingInvoice = false;
+        });
+      }
+    }
+  }
+
+  Future<File> _saveInvoicePdf({
+    required List<int> bytes,
+    required String fileName,
+  }) async {
+    final directory = await _invoiceDownloadDirectory();
+    if (!await directory.exists()) {
+      await directory.create(recursive: true);
+    }
+
+    final file = File('${directory.path}${Platform.pathSeparator}$fileName');
+    return file.writeAsBytes(bytes, flush: true);
+  }
+
+  Future<Directory> _invoiceDownloadDirectory() async {
+    if (Platform.isAndroid) {
+      final downloads = Directory('/storage/emulated/0/Download');
+      if (await downloads.exists()) return downloads;
+    }
+
+    final home = Platform.environment['USERPROFILE'] ??
+        Platform.environment['HOME'] ??
+        '';
+    if (home.trim().isNotEmpty) {
+      final downloads = Directory(
+        '$home${Platform.pathSeparator}Downloads',
+      );
+      if (await downloads.exists()) return downloads;
+
+      final documents = Directory(
+        '$home${Platform.pathSeparator}Documents',
+      );
+      if (await documents.exists()) return documents;
+    }
+
+    return Directory.systemTemp;
   }
 
   Future<void> _showCancelDialog(OrderDetailProductModel product) async {
@@ -360,10 +470,28 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                       physics: const BouncingScrollPhysics(),
                       children: [
                         _OrderHeader(order: order),
+                        if (_isOrderFullyDelivered(order))
+                          _InvoiceDownloadCard(
+                            isDownloading: _isDownloadingInvoice,
+                            onDownloadPressed: () => _downloadInvoice(order),
+                          ),
+                        if (order.trackOrder && !_isOrderFullyDelivered(order))
+                          _TrackOrderButton(
+                            onPressed: () {
+                              Navigator.of(context).pushNamed(
+                                '/order/track',
+                                arguments: {
+                                  'order_id': order.orderId,
+                                  'product_name': 'Order ${order.orderNo}',
+                                },
+                              );
+                            },
+                          ),
                         _ProductDetailsCard(
                           order: order,
                           currentUserName: _currentUserName,
                           onCancelPressed: _showCancelDialog,
+                          onProductPressed: _openProductDetail,
                         ),
                         _BillDetailsCard(summary: order.summary),
                         _PaymentMethodCard(order: order),
@@ -390,10 +518,18 @@ class _OrderHeader extends StatelessWidget {
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xffE5E7EB)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -410,7 +546,10 @@ class _OrderHeader extends StatelessWidget {
           ],
           Text(
             'Order No: ${order.orderNo}',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -439,29 +578,152 @@ class _OrderHeader extends StatelessWidget {
   }
 }
 
-class _ProductDetailsCard extends StatelessWidget {
-  const _ProductDetailsCard({
-    required this.order,
-    required this.currentUserName,
-    required this.onCancelPressed,
+class _InvoiceDownloadCard extends StatelessWidget {
+  const _InvoiceDownloadCard({
+    required this.isDownloading,
+    required this.onDownloadPressed,
   });
 
-  final OrderDetailModel order;
-  final String currentUserName;
-  final Future<void> Function(OrderDetailProductModel product) onCancelPressed;
+  final bool isDownloading;
+  final VoidCallback onDownloadPressed;
 
   @override
   Widget build(BuildContext context) {
-    final products = order.products;
-    final isOrderDelivered = _isDeliveredStatus(order.orderStatus);
-    final canReview = isOrderDelivered ||
-        products.any((product) => _isDeliveredStatus(product.orderStatus));
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Container(
+            height: 42,
+            width: 42,
+            decoration: BoxDecoration(
+              color: AppColors.greyWhiteColor,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.receipt_long_outlined),
+          ),
+          const SizedBox(width: 12),
+          const Spacer(),
+          ElevatedButton.icon(
+            onPressed: isDownloading ? null : onDownloadPressed,
+            icon: isDownloading
+                ? const SizedBox(
+                    height: 16,
+                    width: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.download_outlined, size: 18),
+            label: Text(isDownloading ? 'Preparing' : 'Download invoice'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryGreenColor,
+              foregroundColor: Colors.white,
+              disabledBackgroundColor:
+                  AppColors.primaryGreenColor.withOpacity(0.55),
+              disabledForegroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              elevation: 0,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TrackOrderButton extends StatelessWidget {
+  const _TrackOrderButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppColors.primaryGreenColor.withOpacity(0.16),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.035),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ElevatedButton.icon(
+        onPressed: onPressed,
+        icon: const Icon(Icons.near_me_outlined, size: 19),
+        label: const Text('Track order'),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primaryGreenColor,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(double.infinity, 48),
+          padding: const EdgeInsets.symmetric(
+            vertical: 14,
+            horizontal: 16,
+          ),
+          textStyle: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          elevation: 0,
+        ),
+      ),
+    );
+  }
+}
+
+class _ProductDetailsCard extends StatelessWidget {
+  const _ProductDetailsCard({
+    required this.order,
+    required this.currentUserName,
+    required this.onCancelPressed,
+    required this.onProductPressed,
+  });
+
+  final OrderDetailModel order;
+  final String currentUserName;
+  final Future<void> Function(OrderDetailProductModel product) onCancelPressed;
+  final ValueChanged<OrderDetailProductModel> onProductPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final products = order.products;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xffE5E7EB)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -479,26 +741,29 @@ class _ProductDetailsCard extends StatelessWidget {
                 for (var index = 0; index < products.length; index++) ...[
                   _ProductLineItem(
                     product: products[index],
-                    canReview: isOrderDelivered ||
+                    canReview: _isDeliveredStatus(order.orderStatus) ||
                         _isDeliveredStatus(products[index].orderStatus),
                     currentUserName: currentUserName,
+                    canTrackProduct:
+                        !order.trackOrder && products[index].trackProduct,
                     onCancelPressed: () => onCancelPressed(products[index]),
+                    onProductPressed: () => onProductPressed(products[index]),
+                    onTrackPressed: () {
+                      Navigator.of(context).pushNamed(
+                        '/order/track',
+                        arguments: {
+                          'tracking_type': 'product',
+                          'order_detail_id': products[index].orderDetailId,
+                          'product_name': products[index].productName,
+                        },
+                      );
+                    },
                   ),
                   if (index != products.length - 1)
-                    Divider(color: Colors.grey.shade200, height: 20),
+                    Divider(color: Colors.grey.shade200, height: 28),
                 ],
               ],
             ),
-          if (!canReview && products.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              'You can add reviews after this order is delivered.',
-              style: TextStyle(
-                color: Colors.grey.shade600,
-                fontSize: 12,
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -510,18 +775,19 @@ class _ProductLineItem extends StatelessWidget {
     required this.product,
     required this.canReview,
     required this.currentUserName,
+    required this.canTrackProduct,
     required this.onCancelPressed,
+    required this.onProductPressed,
+    required this.onTrackPressed,
   });
 
   final OrderDetailProductModel product;
   final bool canReview;
   final String currentUserName;
+  final bool canTrackProduct;
   final VoidCallback onCancelPressed;
-
-  bool get _canTrack =>
-      product.orderDetailId != null &&
-      product.orderDetailId! > 0 &&
-      !_isCancelled;
+  final VoidCallback onProductPressed;
+  final VoidCallback onTrackPressed;
 
   bool get _isCancelled {
     final status = product.orderStatus.trim().toLowerCase();
@@ -530,22 +796,33 @@ class _ProductLineItem extends StatelessWidget {
 
   bool get _canCancel {
     final status = product.orderStatus.trim().toLowerCase();
-    return _canTrack &&
+    return product.orderDetailId != null &&
+        product.orderDetailId! > 0 &&
         status.isNotEmpty &&
         status != 'delivered' &&
         status != 'cancelled' &&
         status != 'canceled';
   }
 
+  bool get _canTrackProduct =>
+      canTrackProduct &&
+      product.orderDetailId != null &&
+      product.orderDetailId! > 0 &&
+      !_isCancelled &&
+      !_isDeliveredStatus(product.orderStatus);
+
   @override
   Widget build(BuildContext context) {
     final statusLabel = product.orderStatus.trim().isEmpty
         ? 'Processing'
-        : product.orderStatus.trim();
+        : _cleanOrderSummaryText(product.orderStatus.trim());
     final statusColor = _statusColor(statusLabel);
     final deliveredDate = product.deliveredDate?.trim() ?? '';
     final deliveryTime = product.deliveryTime?.trim() ?? '';
-    final cancelReason = product.cancelReason?.trim() ?? '';
+    final cancelReason = _cleanOrderSummaryText(
+      product.cancelReason?.trim() ?? '',
+    );
+    final productName = _cleanOrderSummaryText(product.productName);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -561,13 +838,18 @@ class _ProductLineItem extends StatelessWidget {
           ),
           const SizedBox(height: 10),
         ],
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _OrderImage(imageUrl: product.productImage),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
+        InkWell(
+          onTap: product.productId > 0 ? onProductPressed : null,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _OrderImage(imageUrl: product.productImage),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Wrap(
@@ -576,7 +858,7 @@ class _ProductLineItem extends StatelessWidget {
                     runSpacing: 2,
                     children: [
                       Text(
-                        product.productName,
+                        productName.isEmpty ? 'Item' : productName,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -596,96 +878,187 @@ class _ProductLineItem extends StatelessWidget {
                   Text('Qty: ${product.quantity}'),
                   Text('Unit price: ₹${product.unitPrice}'),
                   Text('Total price: ₹${product.totalPrice}'),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _StatusChip(
-                        label: statusLabel,
-                        color: statusColor,
-                      ),
-                      if (deliveredDate.isNotEmpty)
-                        _DateChip(label: 'Delivered on $deliveredDate'),
-                      if (cancelReason.isNotEmpty)
-                        _ReasonChip(label: cancelReason),
-                    ],
-                  ),
-                  if (!_isCancelled) ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _canCancel ? onCancelPressed : null,
-                            icon: const Icon(Icons.cancel_outlined, size: 18),
-                            label: const Text('Cancel'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.red.shade700,
-                              side: BorderSide(
-                                color: Colors.red.shade200,
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 12,
-                                horizontal: 12,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: _canTrack
-                                ? () {
-                                    Navigator.of(context).pushNamed(
-                                      '/order/track',
-                                      arguments: {
-                                        'order_detail_id':
-                                            product.orderDetailId,
-                                        'product_name': product.productName,
-                                      },
-                                    );
-                                  }
-                                : null,
-                            icon: const Icon(Icons.location_on_outlined,
-                                size: 18),
-                            label: const Text('Track'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primaryGreenColor,
-                              foregroundColor: Colors.white,
-                              disabledBackgroundColor:
-                                  AppColors.primaryGreenColor.withOpacity(0.4),
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 12,
-                                horizontal: 12,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              elevation: 0,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
                 ],
-              ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _OrderItemActionRow(
+          statusLabel: statusLabel,
+          statusColor: statusColor,
+          deliveredDate: deliveredDate,
+          cancelReason: cancelReason,
+          canCancel: _canCancel,
+          showCancel: !_isCancelled,
+          canTrack: _canTrackProduct,
+          onCancelPressed: onCancelPressed,
+          onTrackPressed: onTrackPressed,
         ),
         if (canReview && product.productId > 0) ...[
           const SizedBox(height: 12),
           _OrderReviewComposer(
             productId: product.productId,
-            productName: product.productName,
+            productName: productName.isEmpty ? product.productName : productName,
             currentUserName: currentUserName,
           ),
         ],
       ],
+    );
+  }
+}
+
+class _OrderItemActionRow extends StatelessWidget {
+  const _OrderItemActionRow({
+    required this.statusLabel,
+    required this.statusColor,
+    required this.deliveredDate,
+    required this.cancelReason,
+    required this.canCancel,
+    required this.showCancel,
+    required this.canTrack,
+    required this.onCancelPressed,
+    required this.onTrackPressed,
+  });
+
+  final String statusLabel;
+  final Color statusColor;
+  final String deliveredDate;
+  final String cancelReason;
+  final bool canCancel;
+  final bool showCancel;
+  final bool canTrack;
+  final VoidCallback onCancelPressed;
+  final VoidCallback onTrackPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = [
+      if (showCancel)
+        _CompactOrderButton(
+          label: 'Cancel Order',
+          icon: Icons.close_rounded,
+          onPressed: canCancel ? onCancelPressed : null,
+          foregroundColor: Colors.red.shade700,
+          backgroundColor: const Color(0xffFFF1F2),
+          borderColor: Colors.red.shade100,
+        ),
+      if (canTrack)
+        _CompactOrderButton(
+          label: 'Track',
+          icon: Icons.near_me_outlined,
+          onPressed: onTrackPressed,
+          foregroundColor: AppColors.primaryGreenColor,
+          backgroundColor: const Color(0xffECFDF3),
+          borderColor: AppColors.primaryGreenColor.withOpacity(0.22),
+        ),
+    ];
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xffF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xffEEF2F7)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 330;
+          final status = Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _StatusChip(label: statusLabel, color: statusColor),
+              if (deliveredDate.isNotEmpty)
+                _DateChip(label: 'Delivered on $deliveredDate'),
+              if (cancelReason.isNotEmpty) _ReasonChip(label: cancelReason),
+            ],
+          );
+          final actionButtons = Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            runSpacing: 8,
+            children: actions,
+          );
+
+          if (compact) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                status,
+                if (actions.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: actionButtons,
+                  ),
+                ],
+              ],
+            );
+          }
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: status),
+              if (actions.isNotEmpty) ...[
+                const SizedBox(width: 10),
+                actionButtons,
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _CompactOrderButton extends StatelessWidget {
+  const _CompactOrderButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    required this.foregroundColor,
+    required this.backgroundColor,
+    required this.borderColor,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final Color foregroundColor;
+  final Color backgroundColor;
+  final Color borderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 16),
+      label: Text(label),
+      style: TextButton.styleFrom(
+        foregroundColor: foregroundColor,
+        disabledForegroundColor: Colors.grey.shade400,
+        backgroundColor: onPressed == null
+            ? Colors.grey.withOpacity(0.08)
+            : backgroundColor,
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        minimumSize: const Size(0, 36),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(
+            color: onPressed == null ? Colors.grey.shade300 : borderColor,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -709,6 +1082,21 @@ bool _isDeliveredStatus(String status) {
   final normalized =
       status.trim().toLowerCase().replaceAll(RegExp(r'[_-]+'), ' ');
   return normalized.split(' ').contains('delivered');
+}
+
+bool _isOrderFullyDelivered(OrderDetailModel order) {
+  final products = order.products
+      .where((product) => product.productName.trim().isNotEmpty)
+      .toList();
+  if (products.isEmpty) return _isDeliveredStatus(order.orderStatus);
+
+  return products.every((product) => _isDeliveredStatus(product.orderStatus));
+}
+
+String _invoiceFileName(OrderDetailModel order) {
+  final orderNo = order.orderNo.trim().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
+  final suffix = orderNo.isEmpty ? order.orderId.toString() : orderNo;
+  return 'invoice_$suffix.pdf';
 }
 
 class _StatusChip extends StatelessWidget {
@@ -1320,6 +1708,9 @@ class _ExistingReviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reviewText = _cleanOrderSummaryText(review.review);
+    final shouldShowReviewText = reviewText.isNotEmpty;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
@@ -1384,14 +1775,27 @@ class _ExistingReviewCard extends StatelessWidget {
               ],
             ],
           ),
-          if (review.review.isNotEmpty) ...[
+          if (shouldShowReviewText) ...[
             const SizedBox(height: 8),
-            Text(review.review),
+            Text(reviewText),
           ],
         ],
       ),
     );
   }
+}
+
+String _cleanOrderSummaryText(String value) {
+  return value
+      .replaceAll(
+        RegExp(
+          r'\b(i\s+already\s+bought|already\s+bought)\b',
+          caseSensitive: false,
+        ),
+        '',
+      )
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
 }
 
 class _ReviewEditorResult {

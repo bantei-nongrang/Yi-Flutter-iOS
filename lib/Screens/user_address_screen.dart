@@ -393,6 +393,8 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
       pinCode: _pinCodeController.text.trim(),
       latitude: _latitude,
       longitude: _longitude,
+      isActive: _editingAddress?.isActive,
+      isPrimary: _editingAddress?.isPrimary,
     );
   }
 
