@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:yi_app/Models/cart_summary_model.dart';
 import 'package:yi_app/Models/order_detail_model.dart';
 import 'package:yi_app/Models/product_detail_arguments.dart';
@@ -202,24 +203,37 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
 
       final pdfBytes = await _invoicePdfService.buildInvoice(order);
       final fileName = _invoiceFileName(order);
-      final file = await _saveInvoicePdf(
+      final file = await _createShareableInvoicePdf(
         bytes: pdfBytes,
         fileName: fileName,
       );
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Invoice downloaded'),
-          action: SnackBarAction(
-            label: 'Open',
-            onPressed: () {
-              Navigator.of(context).pushNamed(
-                '/order/invoice',
-                arguments: {'file_path': file.path},
-              );
-            },
+      final box = context.findRenderObject() as RenderBox?;
+      await Share.shareXFiles(
+        [
+          XFile(
+            file.path,
+            mimeType: 'application/pdf',
+            name: fileName,
           ),
+        ],
+        subject: 'Invoice ${order.orderNo}',
+        text: 'Invoice ${order.orderNo}',
+        sharePositionOrigin: box == null
+            ? null
+            : box.localToGlobal(Offset.zero) & box.size,
+      );
+
+      if (!mounted) return;
+      Navigator.of(context).pushNamed(
+        '/order/invoice',
+        arguments: {'file_path': file.path},
+      );
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Invoice ready to save or share'),
         ),
       );
     } catch (error) {
@@ -236,41 +250,19 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     }
   }
 
-  Future<File> _saveInvoicePdf({
+  Future<File> _createShareableInvoicePdf({
     required List<int> bytes,
     required String fileName,
   }) async {
-    final directory = await _invoiceDownloadDirectory();
+    final directory = Directory(
+      '${Directory.systemTemp.path}${Platform.pathSeparator}yi_invoices',
+    );
     if (!await directory.exists()) {
       await directory.create(recursive: true);
     }
 
     final file = File('${directory.path}${Platform.pathSeparator}$fileName');
     return file.writeAsBytes(bytes, flush: true);
-  }
-
-  Future<Directory> _invoiceDownloadDirectory() async {
-    if (Platform.isAndroid) {
-      final downloads = Directory('/storage/emulated/0/Download');
-      if (await downloads.exists()) return downloads;
-    }
-
-    final home = Platform.environment['USERPROFILE'] ??
-        Platform.environment['HOME'] ??
-        '';
-    if (home.trim().isNotEmpty) {
-      final downloads = Directory(
-        '$home${Platform.pathSeparator}Downloads',
-      );
-      if (await downloads.exists()) return downloads;
-
-      final documents = Directory(
-        '$home${Platform.pathSeparator}Documents',
-      );
-      if (await documents.exists()) return documents;
-    }
-
-    return Directory.systemTemp;
   }
 
   Future<void> _showCancelDialog(OrderDetailProductModel product) async {
@@ -547,8 +539,9 @@ class _OrderHeader extends StatelessWidget {
           Text(
             'Order No: ${order.orderNo}',
             style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                          height: 1.18,
+                          fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
@@ -852,32 +845,62 @@ class _ProductLineItem extends StatelessWidget {
                   child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6,
-                    runSpacing: 2,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        productName.isEmpty ? 'Item' : productName,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                      Expanded(
+                        child: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6,
+                          runSpacing: 2,
+                          children: [
+                            Text(
+                              productName.isEmpty ? 'Item' : productName,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                height: 1.18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (_productVariantLabel(product).isNotEmpty)
+                              Text(
+                                _productVariantLabel(product),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                      if (_productVariantLabel(product).isNotEmpty)
-                        Text(
-                          _productVariantLabel(product),
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 112),
+                        child: _StatusChip(
+                          label: statusLabel,
+                          color: statusColor,
                         ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text('Qty: ${product.quantity}'),
-                  Text('Unit price: ₹${product.unitPrice}'),
-                  Text('Total price: ₹${product.totalPrice}'),
+                  const SizedBox(height: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _QtyMetaText(quantity: product.quantity),
+                      _PriceMetaText(
+                        label: 'Unit price',
+                        value: product.unitPrice,
+                      ),
+                      _PriceMetaText(
+                        label: 'Total price',
+                        value: product.totalPrice,
+                        emphasize: true,
+                      ),
+                    ],
+                  ),
                 ],
                   ),
                 ),
@@ -887,8 +910,6 @@ class _ProductLineItem extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _OrderItemActionRow(
-          statusLabel: statusLabel,
-          statusColor: statusColor,
           deliveredDate: deliveredDate,
           cancelReason: cancelReason,
           canCancel: _canCancel,
@@ -910,10 +931,99 @@ class _ProductLineItem extends StatelessWidget {
   }
 }
 
+class _PriceMetaText extends StatelessWidget {
+  const _PriceMetaText({
+    required this.label,
+    required this.value,
+    this.emphasize = false,
+  });
+
+  final String label;
+  final String value;
+  final bool emphasize;
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = emphasize ? Colors.black : Colors.grey.shade800;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 18,
+            height: 18,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.primaryGreenColor.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.currency_rupee_rounded,
+              size: 11,
+              color: AppColors.primaryGreenColor,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              '$label: ₹$value',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: textColor,
+                fontSize: 13,
+                fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QtyMetaText extends StatelessWidget {
+  const _QtyMetaText({required this.quantity});
+
+  final int quantity;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 18,
+          height: 18,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.primaryColor.withOpacity(0.1),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.sell_outlined,
+            size: 11,
+            color: AppColors.primaryColor,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          'Qty: $quantity',
+          style: TextStyle(
+            color: Colors.grey.shade800,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _OrderItemActionRow extends StatelessWidget {
   const _OrderItemActionRow({
-    required this.statusLabel,
-    required this.statusColor,
     required this.deliveredDate,
     required this.cancelReason,
     required this.canCancel,
@@ -923,8 +1033,6 @@ class _OrderItemActionRow extends StatelessWidget {
     required this.onTrackPressed,
   });
 
-  final String statusLabel;
-  final Color statusColor;
   final String deliveredDate;
   final String cancelReason;
   final bool canCancel;
@@ -967,11 +1075,10 @@ class _OrderItemActionRow extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 330;
-          final status = Wrap(
+          final details = Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              _StatusChip(label: statusLabel, color: statusColor),
               if (deliveredDate.isNotEmpty)
                 _DateChip(label: 'Delivered on $deliveredDate'),
               if (cancelReason.isNotEmpty) _ReasonChip(label: cancelReason),
@@ -988,7 +1095,7 @@ class _OrderItemActionRow extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                status,
+                details,
                 if (actions.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Align(
@@ -1003,7 +1110,7 @@ class _OrderItemActionRow extends StatelessWidget {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(child: status),
+              Expanded(child: details),
               if (actions.isNotEmpty) ...[
                 const SizedBox(width: 10),
                 actionButtons,
@@ -1111,18 +1218,21 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Chip(
-      avatar: Icon(Icons.local_shipping_outlined, size: 14, color: color),
+      avatar: Icon(Icons.local_shipping_outlined, size: 13, color: color),
       label: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           color: color,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
         ),
       ),
       backgroundColor: color.withOpacity(0.1),
       side: BorderSide(color: color.withOpacity(0.2)),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+      labelPadding: const EdgeInsets.only(right: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 0),
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
@@ -1975,24 +2085,24 @@ class _OrderImage extends StatelessWidget {
     final url = imageUrl;
     if (url == null || url.isEmpty) {
       return Container(
-        height: 72,
-        width: 72,
+        height: 78,
+        width: 78,
         color: AppColors.greyWhiteColor,
         child: const Icon(Icons.image_not_supported_outlined),
       );
     }
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       child: Image.network(
         url,
-        height: 72,
-        width: 72,
+        height: 78,
+        width: 78,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) {
           return Container(
-            height: 72,
-            width: 72,
+            height: 78,
+            width: 78,
             color: AppColors.greyWhiteColor,
             child: const Icon(Icons.image_not_supported_outlined),
           );

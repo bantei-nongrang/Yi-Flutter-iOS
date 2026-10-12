@@ -347,6 +347,8 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
                 style: TextButton.styleFrom(
                   backgroundColor: AppColors.primaryGreenColor,
                   foregroundColor: Colors.white,
+                  disabledBackgroundColor: AppColors.primaryGreenColor,
+                  disabledForegroundColor: Colors.white,
                 ),
                 child: Text(_isVerifyingOtp ? 'Verifying...' : 'Verify OTP'),
               )
