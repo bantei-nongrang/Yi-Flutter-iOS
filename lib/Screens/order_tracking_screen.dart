@@ -3,6 +3,7 @@ import 'package:geocoding/geocoding.dart';
 import 'package:flutter/material.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/order_api_service.dart';
+import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 import 'package:yi_app/app_colors.dart';
 
 class OrderTrackingScreen extends StatefulWidget {
@@ -171,7 +172,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
               future: _trackingFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const AppListLoading(showImage: false);
                 }
 
                 if (snapshot.hasError) {

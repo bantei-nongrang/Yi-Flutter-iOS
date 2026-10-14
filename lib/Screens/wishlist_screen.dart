@@ -5,6 +5,7 @@ import 'package:yi_app/Models/wishlist_item_model.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/wishlist_api_service.dart';
 import 'package:yi_app/app_colors.dart';
+import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 import 'package:yi_app/UI/Widgets/Atoms/cart_badge_icon.dart';
 import 'package:yi_app/UI/Widgets/Organisms/home_screen_floating_action_button_widget.dart';
 
@@ -176,7 +177,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
         future: _wishlistFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const AppListLoading();
           }
 
           if (snapshot.hasError) {
@@ -207,7 +208,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
 
           final items = snapshot.data ?? [];
           if (items.isEmpty) {
-            return const Center(child: Text('No wishlist items found'));
+            return const _EmptyWishlistState();
           }
 
           return ListView.separated(
@@ -224,6 +225,58 @@ class _WishlistScreenState extends State<WishlistScreen> {
             },
           );
         },
+      ),
+    );
+  }
+}
+
+class _EmptyWishlistState extends StatelessWidget {
+  const _EmptyWishlistState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              height: 96,
+              width: 96,
+              decoration: BoxDecoration(
+                color: AppColors.redAccentColor.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.favorite_border_rounded,
+                size: 48,
+                color: AppColors.redAccentColor,
+              ),
+            ),
+            const SizedBox(height: 22),
+            const Text(
+              'Your wishlist is empty',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: Colors.black,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Found something you love? Tap the heart to save it here.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.45,
+                fontWeight: FontWeight.w500,
+                color: Colors.black54,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

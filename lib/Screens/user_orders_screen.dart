@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:yi_app/Models/order_list_item_model.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/order_api_service.dart';
+import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 import 'package:yi_app/app_colors.dart';
 import 'package:yi_app/constants.dart';
 
@@ -88,7 +89,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         future: _ordersFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const AppListLoading();
           }
 
           if (snapshot.hasError) {

@@ -6,6 +6,7 @@ import 'package:yi_app/Models/user_address.dart';
 import 'package:yi_app/Services/address_api_service.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/address_visibility_store.dart';
+import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 import 'package:yi_app/app_colors.dart';
 
 import '../UI/Widgets/Atoms/card_add_address.dart';
@@ -480,10 +481,7 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
             ),
             if (_isAddressFormVisible) _buildAddressForm(),
             if (_isLoadingAddresses)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: CircularProgressIndicator()),
-              )
+              const AddressLoadingList()
             else
               for (final address in _addresses)
                 AddressCard(
@@ -573,11 +571,7 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
                 ),
               ),
               icon: _isDetectingLocation
-                  ? const SizedBox(
-                      height: 18,
-                      width: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const AppInlineLoader(size: 18)
                   : const Icon(Icons.my_location_outlined),
               label: Text(
                 _isDetectingLocation

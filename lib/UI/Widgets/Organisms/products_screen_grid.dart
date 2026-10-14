@@ -3,6 +3,7 @@ import 'package:yi_app/Models/brand_filter_model.dart';
 import 'package:yi_app/Models/product_list_item_model.dart';
 import 'package:yi_app/Services/product_api_service.dart';
 
+import '../Atoms/app_loading.dart';
 import '../Atoms/card_product.dart';
 
 class ProductsGrid extends StatefulWidget {
@@ -122,7 +123,7 @@ class _ProductsGridState extends State<ProductsGrid> {
       future: productsFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return const ProductGridLoading();
         }
 
         if (snapshot.hasError) {

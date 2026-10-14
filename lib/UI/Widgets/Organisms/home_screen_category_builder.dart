@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:yi_app/Models/category_model.dart';
 import 'package:yi_app/Services/category_api_service.dart';
+import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 import 'package:yi_app/UI/Widgets/Atoms/category_widget.dart';
 
 class HomeScreenCateogoryWidget extends StatefulWidget {
@@ -44,10 +45,7 @@ class _HomeScreenCateogoryWidgetState extends State<HomeScreenCateogoryWidget> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: CircularProgressIndicator()),
-            ),
+            child: CategoryLoadingGrid(),
           );
         }
 
@@ -122,9 +120,51 @@ class _HomeScreenCateogoryWidgetState extends State<HomeScreenCateogoryWidget> {
                     ),
                     const Spacer(),
                     if (hasMoreCategories)
-                      TextButton(
-                        onPressed: widget.onSeeAll,
-                        child: const Text('See all'),
+                      Material(
+                        color: Colors.black,
+                        borderRadius: BorderRadius.circular(18),
+                        child: InkWell(
+                          onTap: widget.onSeeAll,
+                          borderRadius: BorderRadius.circular(18),
+                          child: Container(
+                            height: 36,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: const Color(0xFF2B2B2B),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.14),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'See all',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelMedium
+                                      ?.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                   ],
                 ),

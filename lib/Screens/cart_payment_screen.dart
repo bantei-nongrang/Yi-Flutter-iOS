@@ -13,6 +13,7 @@ import 'package:yi_app/Providers/cart_provider.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/cart_api_service.dart';
 import 'package:yi_app/Services/order_api_service.dart';
+import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 import 'package:yi_app/app_colors.dart';
 
 import '../UI/Widgets/Organisms/card_cart_prices_detail.dart';
@@ -154,20 +155,28 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
       );
 
       final paymentData = paymentResponse.data;
-      if (paymentData is Map && paymentData['success'] == false) {
-        throw StateError(
-          paymentData['message']?.toString() ?? 'Could not create payment.',
-        );
-      }
-
       if (_paymentMode == _PaymentMode.cod) {
         final orderId = _extractOrderId(paymentData);
         final orderNo = _extractOrderNo(paymentData);
         _paymentId = _extractPaymentId(paymentData);
+        final hasCreatedOrder = orderId != null || orderNo != null;
+        if (paymentData is Map &&
+            paymentData['success'] == false &&
+            !hasCreatedOrder) {
+          throw StateError(
+            paymentData['message']?.toString() ?? 'Could not create payment.',
+          );
+        }
         debugPrint('COD order created: $orderId');
 
         await _goToOrderConfirmation(orderId: orderId, orderNo: orderNo);
         return;
+      }
+
+      if (paymentData is Map && paymentData['success'] == false) {
+        throw StateError(
+          paymentData['message']?.toString() ?? 'Could not create payment.',
+        );
       }
 
       _paymentId = _extractPaymentId(paymentData);
@@ -211,6 +220,15 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
       }
     } on DioException catch (exception) {
       if (!mounted) return;
+      if (_paymentMode == _PaymentMode.cod) {
+        final responseData = exception.response?.data;
+        final orderId = _extractOrderId(responseData);
+        final orderNo = _extractOrderNo(responseData);
+        if (orderId != null || orderNo != null) {
+          await _goToOrderConfirmation(orderId: orderId, orderNo: orderNo);
+          return;
+        }
+      }
       _stopOrderAnimation();
       final message = _apiErrorMessage(exception.response?.data);
       final statusCode = exception.response?.statusCode;
@@ -449,7 +467,7 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
   int? _extractOrderId(dynamic responseData) {
     if (responseData is! Map) return null;
 
-    for (final key in const ['order_id', 'orderId']) {
+    for (final key in const ['order_id', 'orderId', 'id']) {
       final parsed = _parseId(responseData[key]);
       if (parsed != null) return parsed;
     }
@@ -567,10 +585,7 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
               children: [
                 _SelectedAddressSummary(address: _address),
                 if (_isLoading)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 32),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
+                  const CartSummaryLoading()
                 else if (_errorMessage != null)
                   _MessageCard(
                     message: _errorMessage!,

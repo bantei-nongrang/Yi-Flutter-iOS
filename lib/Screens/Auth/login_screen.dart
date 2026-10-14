@@ -59,7 +59,7 @@ class _LoginScreenState extends State<LoginScreen>
                     opacity: _blinkOpacity,
                     child: Image.asset(
                       'Assets/logo.png',
-                      height: 120,
+                      height: 136,
                       fit: BoxFit.contain,
                     ),
                   ),

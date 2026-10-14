@@ -12,6 +12,7 @@ import 'package:yi_app/Services/auth_api_service.dart';
 import 'package:yi_app/Services/invoice_pdf_service.dart';
 import 'package:yi_app/Services/order_api_service.dart';
 import 'package:yi_app/Services/product_api_service.dart';
+import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 import 'package:yi_app/app_colors.dart';
 import '../UI/Widgets/Organisms/card_cart_prices_detail.dart';
 
@@ -413,7 +414,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
               future: _orderDetailFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const AppListLoading();
                 }
 
                 if (snapshot.hasError) {
@@ -605,14 +606,7 @@ class _InvoiceDownloadCard extends StatelessWidget {
           ElevatedButton.icon(
             onPressed: isDownloading ? null : onDownloadPressed,
             icon: isDownloading
-                ? const SizedBox(
-                    height: 16,
-                    width: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
+                ? const AppInlineLoader(size: 16)
                 : const Icon(Icons.download_outlined, size: 18),
             label: Text(isDownloading ? 'Preparing' : 'Download invoice'),
             style: ElevatedButton.styleFrom(
@@ -1786,14 +1780,7 @@ class _NewReviewComposerState extends State<_NewReviewComposer> {
                 foregroundColor: Colors.white,
               ),
               child: _isSubmitting
-                  ? const SizedBox(
-                      height: 18,
-                      width: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
+                  ? const AppInlineLoader(size: 18)
                   : const Text('Submit review'),
             ),
           ),
@@ -1877,11 +1864,7 @@ class _ExistingReviewCard extends StatelessWidget {
               ),
               if (isLoading) ...[
                 const SizedBox(width: 8),
-                const SizedBox(
-                  height: 12,
-                  width: 12,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                const AppInlineLoader(size: 12),
               ],
             ],
           ),

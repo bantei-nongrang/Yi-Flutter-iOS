@@ -14,6 +14,7 @@ import 'package:yi_app/Services/product_api_service.dart';
 import 'package:yi_app/Services/wishlist_api_service.dart';
 import 'package:yi_app/app_colors.dart';
 import 'package:yi_app/product_image_constants.dart';
+import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 import 'package:yi_app/UI/Widgets/Atoms/card_product.dart';
 
 class ProductDetailScreen extends StatefulWidget {
@@ -753,6 +754,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           final detail = snapshot.data ?? _productDetail;
           final isLoading = snapshot.connectionState == ConnectionState.waiting;
 
+          if (isLoading && detail == null) {
+            return const ProductDetailLoading();
+          }
+
           if (snapshot.hasError && detail == null) {
             return Center(
               child: Column(
@@ -958,13 +963,7 @@ class _ProductDetailBody extends StatelessWidget {
                                 width: 36,
                               ),
                               icon: isAddingToWishlist
-                                  ? const SizedBox(
-                                      height: 16,
-                                      width: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
+                                  ? const AppInlineLoader(size: 16)
                                   : Icon(
                                       isWishlisted
                                           ? Icons.favorite
@@ -982,11 +981,7 @@ class _ProductDetailBody extends StatelessWidget {
                       const Positioned(
                         left: 0,
                         bottom: 0,
-                        child: SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
+                        child: AppInlineLoader(size: 20),
                       ),
                   ],
                 ),
@@ -1943,18 +1938,10 @@ class _ProductDetailImage extends StatelessWidget {
           loadingBuilder: (context, child, loadingProgress) {
             if (loadingProgress == null) return child;
 
-            return Center(
-              child: SizedBox(
-                height: 26,
-                width: 26,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  value: loadingProgress.expectedTotalBytes == null
-                      ? null
-                      : loadingProgress.cumulativeBytesLoaded /
-                          loadingProgress.expectedTotalBytes!,
-                ),
-              ),
+            return const AppLoadingBox(
+              width: double.infinity,
+              height: double.infinity,
+              radius: 12,
             );
           },
           errorBuilder: (context, error, stackTrace) {

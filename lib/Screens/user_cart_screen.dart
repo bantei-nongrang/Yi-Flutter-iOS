@@ -7,6 +7,7 @@ import 'package:yi_app/Services/address_api_service.dart';
 import 'package:yi_app/Services/address_visibility_store.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/app_colors.dart';
+import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 
 class CartScreen extends StatefulWidget {
   const CartScreen({
@@ -201,8 +202,11 @@ class _CartScreenState extends State<CartScreen> {
     if (!showSelectionUi) {
       return Scaffold(
         backgroundColor: AppColors.greyWhiteColor,
-        body: const Center(
-          child: CircularProgressIndicator(),
+        body: const SafeArea(
+          child: Padding(
+            padding: EdgeInsets.all(10),
+            child: AddressLoadingList(),
+          ),
         ),
       );
     }
@@ -218,10 +222,7 @@ class _CartScreenState extends State<CartScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           children: [
             if (_isLoading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 32),
-                child: Center(child: CircularProgressIndicator()),
-              )
+              const AddressLoadingList()
             else ...[
               const _SectionTitle(title: 'Choose delivery address'),
               if (_addresses.isEmpty)

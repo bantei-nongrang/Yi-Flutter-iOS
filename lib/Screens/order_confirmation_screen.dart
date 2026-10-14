@@ -5,6 +5,7 @@ import 'package:yi_app/Models/order_detail_model.dart';
 import 'package:yi_app/Models/user_address.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/order_api_service.dart';
+import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 import 'package:yi_app/Utils/laravel_image_url.dart';
 import 'package:yi_app/app_colors.dart';
 
@@ -349,7 +350,7 @@ class _DeliveryCard extends StatelessWidget {
           if (isLoading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              child: Center(child: AppInlineLoader(size: 22)),
             )
           else if (productImageUrls.isNotEmpty)
             SizedBox(

@@ -12,6 +12,7 @@ import 'package:yi_app/Services/cart_api_service.dart';
 import 'package:yi_app/app_colors.dart';
 
 import '../UI/Widgets/Atoms/card_cancellation_policy.dart';
+import '../UI/Widgets/Atoms/app_loading.dart';
 import '../UI/Widgets/Atoms/card_product_cart_screen.dart';
 import '../UI/Widgets/Organisms/card_apply_coupon.dart';
 import '../UI/Widgets/Organisms/card_cart_prices_detail.dart';
@@ -325,10 +326,7 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
               onChange: _changeAddress,
             ),
             if (_isLoading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 32),
-                child: Center(child: CircularProgressIndicator()),
-              )
+              const CartSummaryLoading()
             else if (_errorMessage != null)
               _MessageCard(
                 message: _errorMessage!,
@@ -616,7 +614,7 @@ class _CartItemsList extends StatelessWidget {
             const Positioned.fill(
               child: ColoredBox(
                 color: Color(0x55FFFFFF),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: AppInlineLoader(size: 28)),
               ),
             ),
         ],

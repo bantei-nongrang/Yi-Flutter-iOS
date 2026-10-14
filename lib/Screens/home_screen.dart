@@ -24,6 +24,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with RouteAware {
   int _selectedIndex = 0;
+  int _refreshVersion = 0;
   final _frontPageProductApiService = FrontPageProductApiService();
   final _authTokenStorage = AuthTokenStorage();
   bool _isRouteSubscribed = false;
@@ -109,6 +110,14 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     );
   }
 
+  Future<void> _refreshHome() async {
+    setState(() {
+      _refreshVersion++;
+    });
+    await _syncCartState();
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -159,29 +168,44 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           ],
         ),
         primary: true,
-        body: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            const HomeScreenAppBar(),
-            const HomeScreenSearchBar(),
-            const HomeScreenCarousel(),
-            const SliverToBoxAdapter(
-              child: SizedBox(height: 5),
+        body: RefreshIndicator(
+          onRefresh: _refreshHome,
+          color: Colors.black,
+          backgroundColor: Colors.white,
+          strokeWidth: 2.4,
+          displacement: 44,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
             ),
-            HomeScreenCateogoryWidget(
-              maxItems: 8,
-              showHeader: true,
-              onSeeAll: () => Navigator.of(context).pushNamed('/categories'),
-            ),
-            CatgorywithProducts(
-              title: 'Groceries',
-              fetchProducts: _frontPageProductApiService.fetchGroceryProducts,
-            ),
-            const HomeScreenSections(),
-            const SliverToBoxAdapter(
-              child: _HomeScreenFooter(),
-            ),
-          ],
+            slivers: [
+              const HomeScreenAppBar(),
+              const HomeScreenSearchBar(),
+              HomeScreenCarousel(
+                key: ValueKey('carousel-$_refreshVersion'),
+              ),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: 5),
+              ),
+              HomeScreenCateogoryWidget(
+                key: ValueKey('categories-$_refreshVersion'),
+                maxItems: 8,
+                showHeader: true,
+                onSeeAll: () => Navigator.of(context).pushNamed('/categories'),
+              ),
+              CatgorywithProducts(
+                key: ValueKey('groceries-$_refreshVersion'),
+                title: 'Groceries',
+                fetchProducts: _frontPageProductApiService.fetchGroceryProducts,
+              ),
+              HomeScreenSections(
+                key: ValueKey('sections-$_refreshVersion'),
+              ),
+              const SliverToBoxAdapter(
+                child: _HomeScreenFooter(),
+              ),
+            ],
+          ),
         ),
       ),
     );

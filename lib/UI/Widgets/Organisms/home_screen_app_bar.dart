@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:location/location.dart' as location_package;
+import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 import 'package:yi_app/app_colors.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -206,14 +207,7 @@ class _HomeHeaderCopyState extends State<_HomeHeaderCopy> {
                 ),
               ),
               if (_isLoadingLocation)
-                const SizedBox(
-                  height: 14,
-                  width: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.accentColor,
-                  ),
-                )
+                const AppInlineLoader(size: 14)
               else
                 const Icon(
                   Icons.keyboard_arrow_down,

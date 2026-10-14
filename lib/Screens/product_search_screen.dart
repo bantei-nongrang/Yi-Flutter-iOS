@@ -6,6 +6,7 @@ import 'package:yi_app/Models/product_list_item_model.dart';
 import 'package:yi_app/Services/product_api_service.dart';
 
 import '../UI/Widgets/Atoms/card_product.dart';
+import '../UI/Widgets/Atoms/app_loading.dart';
 import '../app_colors.dart';
 
 class ProductSearchScreen extends StatefulWidget {
@@ -441,15 +442,11 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
               ),
               if (showSuggestionMode && _isLoading && _products.isEmpty)
                 const SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 32),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
+                  child: SearchSuggestionLoading(),
                 )
               else if (_isLoading && _products.isEmpty)
-                const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(child: CircularProgressIndicator()),
+                const SliverProductGridLoading(
+                  padding: EdgeInsets.fromLTRB(12, 4, 12, 24),
                 )
               else if (_errorMessage != null)
                 SliverFillRemaining(

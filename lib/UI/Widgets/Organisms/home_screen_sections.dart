@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:yi_app/Models/home_screen_section_model.dart';
 import 'package:yi_app/Models/products_route_arguments.dart';
 import 'package:yi_app/Services/home_screen_section_api_service.dart';
+import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 
 class HomeScreenSections extends StatefulWidget {
   const HomeScreenSections({super.key});
@@ -33,10 +34,7 @@ class _HomeScreenSectionsState extends State<HomeScreenSections> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: CircularProgressIndicator()),
-            ),
+            child: CategoryLoadingGrid(),
           );
         }
 

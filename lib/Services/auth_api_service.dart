@@ -5,7 +5,8 @@ class AuthApiService {
 
   static const String apiBaseUrl = String.fromEnvironment(
     'LARAVEL_API_BASE_URL',
-    defaultValue: 'http://192.168.0.209:8000/api',
+    // defaultValue: 'http://192.168.0.209:8000/api',
+    defaultValue: 'https://yiadmin.com/api',
   );
 
   static const String registerUrl = String.fromEnvironment(

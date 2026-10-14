@@ -3,6 +3,7 @@ import 'package:yi_app/Models/sub_category_model.dart';
 import 'package:yi_app/Services/sub_category_api_service.dart';
 
 import '../../../app_colors.dart';
+import '../Atoms/app_loading.dart';
 
 class SubCategoryList extends StatefulWidget {
   const SubCategoryList({
@@ -65,11 +66,22 @@ class _SubCategoryListState extends State<SubCategoryList> {
       future: _subCategoriesFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: SizedBox(
-              height: 24,
-              width: 24,
-              child: CircularProgressIndicator(strokeWidth: 2),
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Column(
+              children: [
+                AppLoadingBox(width: 40, height: 40, radius: 20),
+                SizedBox(height: 12),
+                AppLoadingBox(width: 54, height: 10, radius: 5),
+                SizedBox(height: 20),
+                AppLoadingBox(width: 40, height: 40, radius: 20),
+                SizedBox(height: 12),
+                AppLoadingBox(width: 54, height: 10, radius: 5),
+                SizedBox(height: 20),
+                AppLoadingBox(width: 40, height: 40, radius: 20),
+                SizedBox(height: 12),
+                AppLoadingBox(width: 54, height: 10, radius: 5),
+              ],
             ),
           );
         }

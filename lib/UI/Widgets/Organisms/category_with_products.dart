@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:yi_app/Models/front_page_product_model.dart';
 import 'package:yi_app/product_image_constants.dart';
 
+import '../Atoms/app_loading.dart';
 import '../Atoms/card_product_list.dart';
 
 class CatgorywithProducts extends StatefulWidget {
@@ -40,10 +41,7 @@ class _CatgorywithProductsState extends State<CatgorywithProducts> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: CircularProgressIndicator()),
-            ),
+            child: HorizontalProductLoading(),
           );
         }
 
