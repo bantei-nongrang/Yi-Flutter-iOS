@@ -9,6 +9,8 @@ import 'package:yi_app/Services/cart_api_service.dart';
 import 'package:yi_app/Services/product_api_service.dart';
 import 'package:yi_app/app_colors.dart';
 
+final Set<String> _pendingCartAdds = <String>{};
+
 Widget buildAddToCartButton({
   required int productId,
   required String productName,
@@ -49,18 +51,24 @@ Widget buildAddToCartButton({
           final addButtonKey = ValueKey(
             'add-$productId-${variantId ?? 0}-${variantType ?? ''}-${normalizedSize ?? ''}',
           );
-
-          return GestureDetector(
-            onTap: () {},
-            behavior: HitTestBehavior.opaque,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              child: quantity > 0
+          final pendingKey =
+              '$productId-${variantId ?? 0}-${variantType ?? ''}-${normalizedSize ?? ''}';
+          return ValueListenableBuilder<int>(
+            valueListenable: _cartAddStateNotifier,
+            builder: (context, _, __) {
+              final isAdding = _pendingCartAdds.contains(pendingKey);
+              return GestureDetector(
+                onTap: () {},
+                behavior: HitTestBehavior.opaque,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: quantity > 0
                   ? _QuantityStepper(
                       key: stepperKey,
                       quantity: quantity,
                       canAddMore: canAddMore,
                       isOutOfStock: isOutOfStock,
+                      isAdding: isAdding,
                       compact: compact,
                       onAdd: () async {
                         await _handleAddToCart(
@@ -73,6 +81,7 @@ Widget buildAddToCartButton({
                           imageUrl: imageUrl,
                           stock: stock,
                           size: normalizedSize,
+                          pendingKey: pendingKey,
                         );
                       },
                       onRemove: () {
@@ -87,6 +96,7 @@ Widget buildAddToCartButton({
                       key: addButtonKey,
                       isOutOfStock: isOutOfStock,
                       canAddMore: canAddMore,
+                      isAdding: isAdding,
                       compact: compact,
                       onPressed: () async {
                         await _handleAddToCart(
@@ -99,10 +109,13 @@ Widget buildAddToCartButton({
                           imageUrl: imageUrl,
                           stock: stock,
                           size: normalizedSize,
+                          pendingKey: pendingKey,
                         );
                       },
                     ),
-            ),
+                ),
+              );
+            },
           );
         },
       );
@@ -120,19 +133,26 @@ Future<void> _handleAddToCart({
   required String? imageUrl,
   required int? stock,
   required String? size,
+  required String pendingKey,
 }) async {
-  final token = await AuthTokenStorage().readSanctumToken();
-  if (token == null || token.isEmpty) {
-    Fluttertoast.showToast(
-      msg: 'Please login to add items',
-      backgroundColor: Colors.white,
-      textColor: Colors.black,
-      gravity: ToastGravity.BOTTOM,
-    );
-    return;
-  }
-
+  if (_pendingCartAdds.contains(pendingKey)) return;
+  _pendingCartAdds.add(pendingKey);
+  _cartAddStateNotifier.value++;
+  final cart = context.read<CartProvider>();
+  CartItem? optimisticItem;
+  var originalQuantity = 0;
   try {
+    final token = await AuthTokenStorage().readSanctumToken();
+    if (token == null || token.isEmpty) {
+      Fluttertoast.showToast(
+        msg: 'Please login to add items',
+        backgroundColor: Colors.white,
+        textColor: Colors.black,
+        gravity: ToastGravity.BOTTOM,
+      );
+      return;
+    }
+
     final resolvedVariant = await _resolveCartVariant(
       productId: productId,
       variantId: variantId,
@@ -155,8 +175,13 @@ Future<void> _handleAddToCart({
     }
 
     if (!context.mounted) return;
-    final cart = context.read<CartProvider>();
-    cart.addItem(
+    originalQuantity = cart.quantityFor(
+      productId: productId,
+      variantId: resolvedVariant.id,
+      variantType: resolvedVariant.type,
+      size: resolvedVariant.size ?? size,
+    );
+    final didAdd = cart.addItem(
       productId: productId,
       productName: productName,
       price: resolvedVariant.price,
@@ -164,6 +189,21 @@ Future<void> _handleAddToCart({
       variantType: resolvedVariant.type,
       imageUrl: imageUrl,
       stock: resolvedVariant.stock ?? stock,
+      size: resolvedVariant.size ?? size,
+    );
+    if (!didAdd) {
+      Fluttertoast.showToast(
+        msg: 'Maximum available quantity reached',
+        backgroundColor: Colors.white,
+        textColor: Colors.black,
+        gravity: ToastGravity.BOTTOM,
+      );
+      return;
+    }
+    optimisticItem = cart.matchingItem(
+      productId: productId,
+      variantId: resolvedVariant.id,
+      variantType: resolvedVariant.type,
       size: resolvedVariant.size ?? size,
     );
 
@@ -176,25 +216,20 @@ Future<void> _handleAddToCart({
           resolvedVariant.type == 'other' ? resolvedVariant.id : null,
     );
 
-    if (!context.mounted) return;
-
-    await context.read<CartProvider>().syncFromServer(
-          sanctumToken: token,
-        );
-
     Fluttertoast.showToast(
       msg: 'Product Added To Cart',
       backgroundColor: Colors.white,
       textColor: Colors.black,
       gravity: ToastGravity.BOTTOM,
     );
+    cart.syncFromServer(sanctumToken: token).catchError((_) {});
   } on DioException catch (exception) {
     if (context.mounted) {
-      try {
-        await context.read<CartProvider>().syncFromServer(
-              sanctumToken: token,
-            );
-      } catch (_) {}
+      _rollbackOptimisticAdd(
+        cart,
+        optimisticItem,
+        originalQuantity,
+      );
     }
     final message = exception.response?.data is Map
         ? exception.response?.data['message']?.toString()
@@ -211,11 +246,11 @@ Future<void> _handleAddToCart({
     );
   } catch (_) {
     if (context.mounted) {
-      try {
-        await context.read<CartProvider>().syncFromServer(
-              sanctumToken: token,
-            );
-      } catch (_) {}
+      _rollbackOptimisticAdd(
+        cart,
+        optimisticItem,
+        originalQuantity,
+      );
     }
     Fluttertoast.showToast(
       msg: 'Could not add item to cart',
@@ -223,6 +258,24 @@ Future<void> _handleAddToCart({
       textColor: Colors.black,
       gravity: ToastGravity.BOTTOM,
     );
+  } finally {
+    _pendingCartAdds.remove(pendingKey);
+    _cartAddStateNotifier.value++;
+  }
+}
+
+final ValueNotifier<int> _cartAddStateNotifier = ValueNotifier<int>(0);
+
+void _rollbackOptimisticAdd(
+  CartProvider cart,
+  CartItem? item,
+  int originalQuantity,
+) {
+  if (item == null) return;
+  if (originalQuantity == 0) {
+    cart.remove(item.cartKey);
+  } else {
+    cart.decrement(item.cartKey);
   }
 }
 
@@ -310,18 +363,20 @@ class _AddButton extends StatelessWidget {
     super.key,
     required this.isOutOfStock,
     required this.canAddMore,
+    required this.isAdding,
     required this.compact,
     required this.onPressed,
   });
 
   final bool isOutOfStock;
   final bool canAddMore;
+  final bool isAdding;
   final bool compact;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final enabled = !isOutOfStock && canAddMore;
+    final enabled = !isOutOfStock && canAddMore && !isAdding;
 
     return InkWell(
       splashColor: Colors.black12,
@@ -340,15 +395,21 @@ class _AddButton extends StatelessWidget {
             width: 1,
           ),
         ),
-        child: Text(
-          isOutOfStock ? 'Out of stock' : 'Add',
-          maxLines: 1,
-          style: TextStyle(
-            fontSize: compact ? 12.5 : 14,
-            fontWeight: FontWeight.w600,
-            color: isOutOfStock ? Colors.white : Colors.black,
-          ),
-        ),
+        child: isAdding
+            ? const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 1.8),
+              )
+            : Text(
+                isOutOfStock ? 'Out of stock' : 'Add',
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: compact ? 12.5 : 14,
+                  fontWeight: FontWeight.w600,
+                  color: isOutOfStock ? Colors.white : Colors.black,
+                ),
+              ),
       ),
     );
   }
@@ -360,6 +421,7 @@ class _QuantityStepper extends StatelessWidget {
     required this.quantity,
     required this.canAddMore,
     required this.isOutOfStock,
+    required this.isAdding,
     required this.compact,
     required this.onAdd,
     required this.onRemove,
@@ -368,6 +430,7 @@ class _QuantityStepper extends StatelessWidget {
   final int quantity;
   final bool canAddMore;
   final bool isOutOfStock;
+  final bool isAdding;
   final bool compact;
   final VoidCallback onAdd;
   final VoidCallback onRemove;
@@ -399,7 +462,7 @@ class _QuantityStepper extends StatelessWidget {
           ),
           _StepperActionButton(
             icon: Icons.add,
-            onPressed: isOutOfStock || !canAddMore ? null : onAdd,
+            onPressed: isOutOfStock || !canAddMore || isAdding ? null : onAdd,
             compact: compact,
           ),
         ],

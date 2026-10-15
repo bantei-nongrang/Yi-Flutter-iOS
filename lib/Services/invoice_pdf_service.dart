@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:yi_app/Models/order_detail_model.dart';
@@ -7,6 +8,9 @@ import 'package:yi_app/Models/order_detail_model.dart';
 class InvoicePdfService {
   Future<Uint8List> buildInvoice(OrderDetailModel order) async {
     final document = pw.Document();
+    final logoBytes =
+        (await rootBundle.load('Assets/invoicelogo.png')).buffer.asUint8List();
+    final logo = pw.MemoryImage(logoBytes);
 
     document.addPage(
       pw.MultiPage(
@@ -15,7 +19,7 @@ class InvoicePdfService {
           pageFormat: PdfPageFormat.a4,
         ),
         build: (context) => [
-          _header(order),
+          _header(order, logo),
           pw.SizedBox(height: 18),
           _orderSummary(order),
           pw.SizedBox(height: 14),
@@ -41,7 +45,7 @@ class InvoicePdfService {
     return document.save();
   }
 
-  pw.Widget _header(OrderDetailModel order) {
+  pw.Widget _header(OrderDetailModel order, pw.MemoryImage logo) {
     return pw.Container(
       padding: const pw.EdgeInsets.all(16),
       decoration: pw.BoxDecoration(
@@ -56,15 +60,11 @@ class InvoicePdfService {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text(
-                  'Yï',
-                  style: pw.TextStyle(
-                    fontSize: 28,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PdfColors.green800,
-                  ),
+                pw.Image(
+                  logo,
+                  height: 68,
+                  fit: pw.BoxFit.contain,
                 ),
-                pw.SizedBox(height: 4),
                 pw.Text(
                   'Tax Invoice',
                   style: pw.TextStyle(

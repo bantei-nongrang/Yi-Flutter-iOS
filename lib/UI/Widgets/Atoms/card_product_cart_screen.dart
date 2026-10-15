@@ -95,12 +95,13 @@ class CartProductCard extends StatelessWidget {
                     width: 72,
                     height: 72,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(2),
+                      borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         width: 1,
                         color: const Color.fromARGB(255, 223, 222, 222),
                       ),
                     ),
+                    clipBehavior: Clip.antiAlias,
                     child: _CartProductImage(imageUrl: imageUrl),
                   ),
                   const SizedBox(width: 10),

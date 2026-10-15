@@ -204,18 +204,19 @@ class _ProductsGridState extends State<ProductsGrid> {
                     ),
                     delegate: SliverChildBuilderDelegate(
                       (BuildContext context, int index) {
-                        if (index == products.length) {
-                          return const SizedBox(height: 50);
-                        }
-
                         return ProductCard(
                           product: products[index],
                           showSize: _isClothesCategory(widget.categoryName),
                           compact: true,
                         );
                       },
-                      childCount: products.length + 1,
+                      childCount: products.length,
                     ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 72 + MediaQuery.paddingOf(context).bottom,
                   ),
                 ),
               ],

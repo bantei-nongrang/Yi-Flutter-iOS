@@ -39,6 +39,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   ProductDetailModel? _productDetail;
   Map<String, dynamic>? _currentUserProfile;
   bool _isAddingToWishlist = false;
+  bool _isAddingToCart = false;
   bool _isWishlisted = false;
   int? _wishlistId;
 
@@ -566,6 +567,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _addToCart() async {
+    if (_isAddingToCart) return;
     if (_productDetail == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please wait for product details')),
@@ -605,19 +607,71 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
     final cartProvider = context.read<CartProvider>();
     final messenger = ScaffoldMessenger.of(context);
-    final serverAdded = await _addSelectedItemToServerCart(selectedVariant);
-    if (!serverAdded || !mounted) return;
-
-    final sanctumToken = await _authTokenStorage.readSanctumToken();
-    if (sanctumToken != null && sanctumToken.isNotEmpty) {
-      await cartProvider.syncFromServer(
-        sanctumToken: sanctumToken,
+    final variantType = selectedVariant?.type.name;
+    final variantId = selectedVariant?.id;
+    final existingQuantity = cartProvider.quantityFor(
+      productId: arguments.productId,
+      variantId: variantId,
+      variantType: variantType,
+      size: selectedVariant?.size.isNotEmpty == true
+          ? selectedVariant!.size
+          : _selectedFallbackSize,
+    );
+    final selectedSize = selectedVariant?.size.isNotEmpty == true
+        ? selectedVariant!.size
+        : _selectedFallbackSize;
+    final addedLocally = cartProvider.addItem(
+      productId: arguments.productId,
+      productName: productName,
+      price: _currentPrice,
+      variantId: variantId,
+      variantType: variantType,
+      imageUrl: _productDetail?.primaryImageUrl ?? arguments.imageUrl,
+      stock: stock,
+      size: selectedSize,
+    );
+    if (!addedLocally) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Maximum available quantity reached')),
       );
+      return;
     }
 
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Product Added To Cart')),
-    );
+    setState(() => _isAddingToCart = true);
+    try {
+      final serverAdded = await _addSelectedItemToServerCart(selectedVariant);
+      if (!mounted) return;
+
+      if (!serverAdded) {
+        final optimisticItem = cartProvider.matchingItem(
+          productId: arguments.productId,
+          variantId: variantId,
+          variantType: variantType,
+          size: selectedSize,
+        );
+        if (optimisticItem != null) {
+          if (existingQuantity == 0) {
+            cartProvider.remove(optimisticItem.cartKey);
+          } else {
+            cartProvider.decrement(optimisticItem.cartKey);
+          }
+        }
+        return;
+      }
+
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Product Added To Cart')),
+      );
+
+      _authTokenStorage.readSanctumToken().then((sanctumToken) {
+        if (sanctumToken == null || sanctumToken.isEmpty) return;
+        cartProvider
+            .syncFromServer(sanctumToken: sanctumToken)
+            .catchError((_) {});
+      });
+    } finally {
+      if (mounted) setState(() => _isAddingToCart = false);
+    }
   }
 
   Future<bool> _addSelectedItemToServerCart(
@@ -683,8 +737,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         (hasVariantSelectionRequired && selectedVariant == null) ||
             (hasFallbackSizeSelectionRequired && _selectedFallbackSize == null);
     final isOutOfStock = _currentStock != null && _currentStock! <= 0;
-    final disableAddToCart = isOutOfStock || isSelectionMissing;
-    final addToCartLabel = isOutOfStock
+    final disableAddToCart = _isAddingToCart || isOutOfStock || isSelectionMissing;
+    final addToCartLabel = _isAddingToCart
+        ? 'Adding...'
+        : isOutOfStock
         ? 'Out of stock'
         : hasVariantSelectionRequired && selectedVariant == null
             ? 'Select option'
@@ -726,7 +782,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           color: AppColors.primaryGreenColor,
                         ),
                       ),
-                      child: Text(addToCartLabel),
+                      child: _isAddingToCart
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : Text(addToCartLabel),
                     ),
                   ),
                   if (hasItemsInCart) ...[

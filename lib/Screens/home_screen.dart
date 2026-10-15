@@ -204,6 +204,11 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
               const SliverToBoxAdapter(
                 child: _HomeScreenFooter(),
               ),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: MediaQuery.paddingOf(context).bottom + 24,
+                ),
+              ),
             ],
           ),
         ),
