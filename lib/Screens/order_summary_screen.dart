@@ -221,9 +221,8 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
         ],
         subject: 'Invoice ${order.orderNo}',
         text: 'Invoice ${order.orderNo}',
-        sharePositionOrigin: box == null
-            ? null
-            : box.localToGlobal(Offset.zero) & box.size,
+        sharePositionOrigin:
+            box == null ? null : box.localToGlobal(Offset.zero) & box.size,
       );
 
       if (!mounted) return;
@@ -540,9 +539,9 @@ class _OrderHeader extends StatelessWidget {
           Text(
             'Order No: ${order.orderNo}',
             style: const TextStyle(
-                          fontSize: 15,
-                          height: 1.18,
-                          fontWeight: FontWeight.w700,
+              fontSize: 15,
+              height: 1.18,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
@@ -697,62 +696,73 @@ class _ProductDetailsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final products = order.products;
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xffE5E7EB)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+    return Column(
+      children: [
+        Container(
+          margin: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xffE5E7EB)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Items',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-          const SizedBox(height: 10),
-          if (products.isEmpty)
-            const Text('No products available')
-          else
-            Column(
-              children: [
-                for (var index = 0; index < products.length; index++) ...[
-                  _ProductLineItem(
-                    product: products[index],
-                    canReview: _isDeliveredStatus(order.orderStatus) ||
-                        _isDeliveredStatus(products[index].orderStatus),
-                    currentUserName: currentUserName,
-                    canTrackProduct:
-                        !order.trackOrder && products[index].trackProduct,
-                    onCancelPressed: () => onCancelPressed(products[index]),
-                    onProductPressed: () => onProductPressed(products[index]),
-                    onTrackPressed: () {
-                      Navigator.of(context).pushNamed(
-                        '/order/track',
-                        arguments: {
-                          'tracking_type': 'product',
-                          'order_detail_id': products[index].orderDetailId,
-                          'product_name': products[index].productName,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Items',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              ),
+              const SizedBox(height: 10),
+              if (products.isEmpty)
+                const Text('No products available')
+              else
+                Column(
+                  children: [
+                    for (var index = 0; index < products.length; index++) ...[
+                      _ProductLineItem(
+                        product: products[index],
+                        canReview: _isDeliveredStatus(order.orderStatus) ||
+                            _isDeliveredStatus(products[index].orderStatus),
+                        currentUserName: currentUserName,
+                        canTrackProduct:
+                            !order.trackOrder && products[index].trackProduct,
+                        onCancelPressed: () => onCancelPressed(products[index]),
+                        onProductPressed: () => onProductPressed(products[index]),
+                        onTrackPressed: () {
+                          Navigator.of(context).pushNamed(
+                            '/order/track',
+                            arguments: {
+                              'tracking_type': 'product',
+                              'order_detail_id': products[index].orderDetailId,
+                              'product_name': products[index].productName,
+                            },
+                          );
                         },
-                      );
-                    },
-                  ),
-                  if (index != products.length - 1)
-                    Divider(color: Colors.grey.shade200, height: 28),
-                ],
-              ],
-            ),
-        ],
-      ),
+                      ),
+                      if (_canCancelOrderProduct(products[index]))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: _WideCancelOrderButton(
+                            onPressed: () => onCancelPressed(products[index]),
+                          ),
+                        ),
+                      if (index != products.length - 1)
+                        Divider(color: Colors.grey.shade200, height: 28),
+                    ],
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -782,13 +792,7 @@ class _ProductLineItem extends StatelessWidget {
   }
 
   bool get _canCancel {
-    final status = product.orderStatus.trim().toLowerCase();
-    return product.orderDetailId != null &&
-        product.orderDetailId! > 0 &&
-        status.isNotEmpty &&
-        status != 'delivered' &&
-        status != 'cancelled' &&
-        status != 'canceled';
+    return _canCancelOrderProduct(product);
   }
 
   bool get _canTrackProduct =>
@@ -803,7 +807,6 @@ class _ProductLineItem extends StatelessWidget {
     final statusLabel = product.orderStatus.trim().isEmpty
         ? 'Processing'
         : _cleanOrderSummaryText(product.orderStatus.trim());
-    final statusColor = _statusColor(statusLabel);
     final deliveredDate = product.deliveredDate?.trim() ?? '';
     final deliveryTime = product.deliveryTime?.trim() ?? '';
     final cancelReason = _cleanOrderSummaryText(
@@ -837,65 +840,55 @@ class _ProductLineItem extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 6,
-                          runSpacing: 2,
-                          children: [
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 2,
+                        children: [
+                          Text(
+                            productName.isEmpty ? 'Item' : productName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              height: 1.18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (_productVariantLabel(product).isNotEmpty)
                             Text(
-                              productName.isEmpty ? 'Item' : productName,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                              _productVariantLabel(product),
                               style: const TextStyle(
-                                fontSize: 15,
-                                height: 1.18,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                            if (_productVariantLabel(product).isNotEmpty)
-                              Text(
-                                _productVariantLabel(product),
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                          ],
-                        ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 112),
-                        child: _StatusChip(
-                          label: statusLabel,
-                          color: statusColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _QtyMetaText(quantity: product.quantity),
-                      _PriceMetaText(
-                        label: 'Unit price',
-                        value: product.unitPrice,
-                      ),
-                      _PriceMetaText(
-                        label: 'Total price',
-                        value: product.totalPrice,
-                        emphasize: true,
+                      const SizedBox(height: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _QtyMetaText(quantity: product.quantity),
+                          _PriceMetaText(
+                            label: 'Unit price',
+                            value: product.unitPrice,
+                          ),
+                          _PriceMetaText(
+                            label: 'Total price',
+                            value: product.totalPrice,
+                            emphasize: true,
+                          ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: _StatusChip(label: statusLabel),
+                          ),
+                        ],
                       ),
                     ],
-                  ),
-                ],
                   ),
                 ),
               ],
@@ -907,7 +900,7 @@ class _ProductLineItem extends StatelessWidget {
           deliveredDate: deliveredDate,
           cancelReason: cancelReason,
           canCancel: _canCancel,
-          showCancel: !_isCancelled && !_isDeliveredStatus(product.orderStatus),
+          showCancel: false,
           canTrack: _canTrackProduct,
           onCancelPressed: onCancelPressed,
           onTrackPressed: onTrackPressed,
@@ -916,11 +909,50 @@ class _ProductLineItem extends StatelessWidget {
           const SizedBox(height: 12),
           _OrderReviewComposer(
             productId: product.productId,
-            productName: productName.isEmpty ? product.productName : productName,
+            productName:
+                productName.isEmpty ? product.productName : productName,
             currentUserName: currentUserName,
           ),
         ],
       ],
+    );
+  }
+}
+
+bool _canCancelOrderProduct(OrderDetailProductModel product) {
+  final status = product.orderStatus.trim().toLowerCase();
+  return product.orderDetailId != null &&
+      product.orderDetailId! > 0 &&
+      status.isNotEmpty &&
+      status != 'delivered' &&
+      status != 'cancelled' &&
+      status != 'canceled';
+}
+
+class _WideCancelOrderButton extends StatelessWidget {
+  const _WideCancelOrderButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: const Icon(Icons.close_rounded, size: 19),
+        label: const Text('Cancel Order'),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+          foregroundColor: Colors.red.shade700,
+          side: BorderSide(color: Colors.red.shade200),
+          backgroundColor: const Color(0xffFFF7F7),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1037,6 +1069,13 @@ class _OrderItemActionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (deliveredDate.isEmpty &&
+        cancelReason.isEmpty &&
+        !canTrack &&
+        !showCancel) {
+      return const SizedBox.shrink();
+    }
+
     final actions = [
       if (showCancel)
         _CompactOrderButton(
@@ -1143,9 +1182,8 @@ class _CompactOrderButton extends StatelessWidget {
       style: TextButton.styleFrom(
         foregroundColor: foregroundColor,
         disabledForegroundColor: Colors.grey.shade400,
-        backgroundColor: onPressed == null
-            ? Colors.grey.withOpacity(0.08)
-            : backgroundColor,
+        backgroundColor:
+            onPressed == null ? Colors.grey.withOpacity(0.08) : backgroundColor,
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
         minimumSize: const Size(0, 36),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1165,18 +1203,57 @@ class _CompactOrderButton extends StatelessWidget {
 }
 
 Color _statusColor(String status) {
-  final normalized = status.trim().toLowerCase();
-  if (normalized == 'delivered') return AppColors.primaryGreenColor;
-  if (normalized == 'cancelled' || normalized == 'canceled') {
-    return Colors.red.shade700;
+  final normalized = _normalizedOrderStatus(status);
+  if (normalized.contains('cancel')) return const Color(0xFFC62828);
+  if (normalized.contains('deliver') && !normalized.contains('out for')) {
+    return const Color(0xFF238636);
   }
-  if (normalized.contains('ship') || normalized.contains('dispatch')) {
-    return Colors.blue.shade700;
+  if (normalized.contains('out for delivery') ||
+      normalized.contains('dispatch') ||
+      normalized.contains('ship')) {
+    return const Color(0xFFE66A00);
+  }
+  if (normalized.contains('process') || normalized.contains('pack')) {
+    return const Color(0xFF7E57C2);
+  }
+  if (normalized.contains('confirm') || normalized.contains('accept')) {
+    return const Color(0xFF2563EB);
   }
   if (normalized.contains('pending') || normalized.contains('placed')) {
-    return Colors.orange.shade700;
+    return const Color(0xFFD97706);
   }
-  return AppColors.primaryColor;
+  return const Color(0xFF546E7A);
+}
+
+IconData _statusIcon(String status) {
+  final normalized = _normalizedOrderStatus(status);
+  if (normalized.contains('cancel')) return Icons.cancel_outlined;
+  if (normalized.contains('deliver') && !normalized.contains('out for')) {
+    return Icons.check_circle_outline_rounded;
+  }
+  if (normalized.contains('out for delivery') ||
+      normalized.contains('dispatch') ||
+      normalized.contains('ship')) {
+    return Icons.delivery_dining_outlined;
+  }
+  if (normalized.contains('process') || normalized.contains('pack')) {
+    return Icons.inventory_2_outlined;
+  }
+  if (normalized.contains('confirm') || normalized.contains('accept')) {
+    return Icons.verified_outlined;
+  }
+  if (normalized.contains('pending') || normalized.contains('placed')) {
+    return Icons.schedule_rounded;
+  }
+  return Icons.info_outline_rounded;
+}
+
+String _normalizedOrderStatus(String status) {
+  return status
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[_-]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ');
 }
 
 bool _isDeliveredStatus(String status) {
@@ -1195,7 +1272,8 @@ bool _isOrderFullyDelivered(OrderDetailModel order) {
 }
 
 String _invoiceFileName(OrderDetailModel order) {
-  final orderNo = order.orderNo.trim().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
+  final orderNo =
+      order.orderNo.trim().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
   final suffix = orderNo.isEmpty ? order.orderId.toString() : orderNo;
   return 'invoice_$suffix.pdf';
 }
@@ -1203,32 +1281,40 @@ String _invoiceFileName(OrderDetailModel order) {
 class _StatusChip extends StatelessWidget {
   const _StatusChip({
     required this.label,
-    required this.color,
   });
 
   final String label;
-  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return Chip(
-      avatar: Icon(Icons.local_shipping_outlined, size: 13, color: color),
-      label: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-        ),
+    final color = _statusColor(label);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.11),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withOpacity(0.22)),
       ),
-      backgroundColor: color.withOpacity(0.1),
-      side: BorderSide(color: color.withOpacity(0.2)),
-      labelPadding: const EdgeInsets.only(right: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 0),
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(_statusIcon(label), size: 15, color: color),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: 12,
+                height: 1.1,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

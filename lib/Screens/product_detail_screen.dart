@@ -16,6 +16,7 @@ import 'package:yi_app/app_colors.dart';
 import 'package:yi_app/product_image_constants.dart';
 import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 import 'package:yi_app/UI/Widgets/Atoms/card_product.dart';
+import 'package:yi_app/UI/Widgets/Atoms/cached_product_image.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({
@@ -160,7 +161,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             detail.variantByKey(requestedVariantKey) != null) {
           _selectedVariantKey = requestedVariantKey;
         } else if (variants.isNotEmpty) {
-          _selectedVariantKey = detail.primaryVariant?.key ?? variants.first.key;
+          _selectedVariantKey =
+              detail.primaryVariant?.key ?? variants.first.key;
         }
 
         final sizes = _parseSizes(
@@ -352,7 +354,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final productLabel = productName.isEmpty ? 'this product' : productName;
     final price = _currentPrice.trim();
     final productLink = Uri(
-      scheme: 'yi',
+      scheme: 'yiadmin.com',
       host: 'product',
       path: '/detail',
       queryParameters: {
@@ -737,16 +739,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         (hasVariantSelectionRequired && selectedVariant == null) ||
             (hasFallbackSizeSelectionRequired && _selectedFallbackSize == null);
     final isOutOfStock = _currentStock != null && _currentStock! <= 0;
-    final disableAddToCart = _isAddingToCart || isOutOfStock || isSelectionMissing;
+    final disableAddToCart =
+        _isAddingToCart || isOutOfStock || isSelectionMissing;
     final addToCartLabel = _isAddingToCart
         ? 'Adding...'
         : isOutOfStock
-        ? 'Out of stock'
-        : hasVariantSelectionRequired && selectedVariant == null
-            ? 'Select option'
-            : hasFallbackSizeSelectionRequired && _selectedFallbackSize == null
-                ? 'Select size'
-                : 'Add to cart';
+            ? 'Out of stock'
+            : hasVariantSelectionRequired && selectedVariant == null
+                ? 'Select option'
+                : hasFallbackSizeSelectionRequired &&
+                        _selectedFallbackSize == null
+                    ? 'Select size'
+                    : 'Add to cart';
 
     return Scaffold(
       backgroundColor: AppColors.greyWhiteColor,
@@ -797,7 +801,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: ElevatedButton(
-                        onPressed: () => Navigator.of(context).pushNamed('/cart'),
+                        onPressed: () =>
+                            Navigator.of(context).pushNamed('/cart'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primaryGreenColor,
                           foregroundColor: Colors.white,
@@ -1403,9 +1408,9 @@ class _ProductDescriptionCardState extends State<_ProductDescriptionCard>
     final text = widget.description.trim();
     final displayText = text.isEmpty ? 'Description unavailable' : text;
     final textStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
-          height: 1.45,
-          color: Colors.black87,
-        ) ??
+              height: 1.45,
+              color: Colors.black87,
+            ) ??
         const TextStyle(
           height: 1.45,
           color: Colors.black87,
@@ -1456,9 +1461,7 @@ class _ProductDescriptionCardState extends State<_ProductDescriptionCard>
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Text(
-                      _isExpanded
-                          ? 'View details less'
-                          : 'View details more',
+                      _isExpanded ? 'View details less' : 'View details more',
                       style: TextStyle(
                         color: AppColors.primaryGreenColor,
                         fontWeight: FontWeight.w700,
@@ -1611,7 +1614,8 @@ class _FashionVariantSelector extends StatelessWidget {
     for (final variant in variants) {
       final colorMatches =
           color.trim().isEmpty || _sameOption(variant.color, color);
-      final sizeMatches = size.trim().isEmpty || _sameOption(variant.size, size);
+      final sizeMatches =
+          size.trim().isEmpty || _sameOption(variant.size, size);
       if (colorMatches && sizeMatches) return variant;
     }
 
@@ -1743,7 +1747,8 @@ class _VariantOptionChip extends StatelessWidget {
           color: background,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: selected ? AppColors.primaryGreenColor : Colors.grey.shade300,
+            color:
+                selected ? AppColors.primaryGreenColor : Colors.grey.shade300,
             width: selected ? 1.3 : 1,
           ),
           boxShadow: selected
@@ -1994,29 +1999,20 @@ class _ProductDetailImage extends StatelessWidget {
       color: Colors.white,
       child: Padding(
         padding: const EdgeInsets.all(14),
-        child: Image.network(
-          imageUrl,
+        child: CachedProductImage(
+          imageUrl: imageUrl,
           width: double.infinity,
           height: double.infinity,
           fit: BoxFit.contain,
-          loadingBuilder: (context, child, loadingProgress) {
-            if (loadingProgress == null) return child;
-
-            return const AppLoadingBox(
-              width: double.infinity,
-              height: double.infinity,
-              radius: 12,
-            );
-          },
-          errorBuilder: (context, error, stackTrace) {
-            return const Center(
-              child: Icon(
-                Icons.image_not_supported_outlined,
-                color: Colors.grey,
-                size: 54,
-              ),
-            );
-          },
+          placeholder: const AppLoadingBox(
+            width: double.infinity,
+            height: double.infinity,
+            radius: 12,
+          ),
+          errorWidget: const Center(
+            child: Icon(Icons.image_not_supported_outlined,
+                color: Colors.grey, size: 54),
+          ),
         ),
       ),
     );

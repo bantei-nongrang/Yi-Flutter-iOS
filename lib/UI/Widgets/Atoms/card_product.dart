@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:yi_app/Models/product_detail_arguments.dart';
 import 'package:yi_app/Models/product_list_item_model.dart';
 import 'package:yi_app/product_image_constants.dart';
+import 'package:yi_app/UI/Widgets/Atoms/cached_product_image.dart';
 
 import 'add_to_cart_button.dart';
 
@@ -216,20 +217,11 @@ class _ProductCardImage extends StatelessWidget {
       );
     }
 
-    return Image.network(
-        url,
-        width: double.infinity,
-        height: double.infinity,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) {
-          return const Center(
-            child: Icon(
-              Icons.image_not_supported_outlined,
-              color: Colors.grey,
-              size: 32,
-            ),
-          );
-        },
-      );
+    return CachedProductImage(
+      imageUrl: url,
+      width: double.infinity,
+      height: double.infinity,
+      fit: BoxFit.cover,
+    );
   }
 }

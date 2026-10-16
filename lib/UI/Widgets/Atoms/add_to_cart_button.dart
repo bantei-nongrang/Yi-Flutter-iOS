@@ -1,7 +1,11 @@
+
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
+import 'package:yi_app/Models/cart_summary_model.dart';
 import 'package:yi_app/Models/product_detail_model.dart';
 import 'package:yi_app/Providers/cart_provider.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
@@ -10,6 +14,7 @@ import 'package:yi_app/Services/product_api_service.dart';
 import 'package:yi_app/app_colors.dart';
 
 final Set<String> _pendingCartAdds = <String>{};
+final Map<String, Future<void>> _cartMutationQueues = <String, Future<void>>{};
 
 Widget buildAddToCartButton({
   required int productId,
@@ -135,149 +140,131 @@ Future<void> _handleAddToCart({
   required String? size,
   required String pendingKey,
 }) async {
-  if (_pendingCartAdds.contains(pendingKey)) return;
-  _pendingCartAdds.add(pendingKey);
-  _cartAddStateNotifier.value++;
   final cart = context.read<CartProvider>();
-  CartItem? optimisticItem;
-  var originalQuantity = 0;
-  try {
-    final token = await AuthTokenStorage().readSanctumToken();
-    if (token == null || token.isEmpty) {
-      Fluttertoast.showToast(
-        msg: 'Please login to add items',
-        backgroundColor: Colors.white,
-        textColor: Colors.black,
-        gravity: ToastGravity.BOTTOM,
-      );
-      return;
-    }
-
-    final resolvedVariant = await _resolveCartVariant(
-      productId: productId,
-      variantId: variantId,
-      variantType: variantType,
-      price: price,
-      stock: stock,
-      size: size,
-    );
-
-    if (resolvedVariant == null) {
-      Fluttertoast.showToast(
-        msg: size == null || size.trim().isEmpty
-            ? 'Please select a size'
-            : 'Variant is required for this product',
-        backgroundColor: Colors.white,
-        textColor: Colors.black,
-        gravity: ToastGravity.BOTTOM,
-      );
-      return;
-    }
-
-    if (!context.mounted) return;
-    originalQuantity = cart.quantityFor(
-      productId: productId,
-      variantId: resolvedVariant.id,
-      variantType: resolvedVariant.type,
-      size: resolvedVariant.size ?? size,
-    );
-    final didAdd = cart.addItem(
-      productId: productId,
-      productName: productName,
-      price: resolvedVariant.price,
-      variantId: resolvedVariant.id,
-      variantType: resolvedVariant.type,
-      imageUrl: imageUrl,
-      stock: resolvedVariant.stock ?? stock,
-      size: resolvedVariant.size ?? size,
-    );
-    if (!didAdd) {
-      Fluttertoast.showToast(
-        msg: 'Maximum available quantity reached',
-        backgroundColor: Colors.white,
-        textColor: Colors.black,
-        gravity: ToastGravity.BOTTOM,
-      );
-      return;
-    }
-    optimisticItem = cart.matchingItem(
-      productId: productId,
-      variantId: resolvedVariant.id,
-      variantType: resolvedVariant.type,
-      size: resolvedVariant.size ?? size,
-    );
-
-    await CartApiService().addItem(
-      sanctumToken: token,
-      productId: productId,
-      fashionVariantId:
-          resolvedVariant.type == 'fashion' ? resolvedVariant.id : null,
-      otherVariantId:
-          resolvedVariant.type == 'other' ? resolvedVariant.id : null,
-    );
-
+  // Update the product, cart badge and sticky cart bar before any disk or
+  // network work. The request below is serialized per product afterwards.
+  final didAdd = cart.addItem(
+    productId: productId,
+    productName: productName,
+    price: price,
+    variantId: variantId,
+    variantType: variantType,
+    imageUrl: imageUrl,
+    stock: stock,
+    size: size,
+  );
+  if (!didAdd) {
     Fluttertoast.showToast(
-      msg: 'Product Added To Cart',
+      msg: 'Maximum available quantity reached',
       backgroundColor: Colors.white,
       textColor: Colors.black,
       gravity: ToastGravity.BOTTOM,
     );
-    cart.syncFromServer(sanctumToken: token).catchError((_) {});
-  } on DioException catch (exception) {
-    if (context.mounted) {
-      _rollbackOptimisticAdd(
-        cart,
-        optimisticItem,
-        originalQuantity,
-      );
-    }
-    final message = exception.response?.data is Map
-        ? exception.response?.data['message']?.toString()
-        : null;
-    final statusCode = exception.response?.statusCode;
-
-    Fluttertoast.showToast(
-      msg: statusCode == 401 || statusCode == 403
-          ? 'Session expired. Please login again.'
-          : message ?? 'Could not add item to cart',
-      backgroundColor: Colors.white,
-      textColor: Colors.black,
-      gravity: ToastGravity.BOTTOM,
-    );
-  } catch (_) {
-    if (context.mounted) {
-      _rollbackOptimisticAdd(
-        cart,
-        optimisticItem,
-        originalQuantity,
-      );
-    }
-    Fluttertoast.showToast(
-      msg: 'Could not add item to cart',
-      backgroundColor: Colors.white,
-      textColor: Colors.black,
-      gravity: ToastGravity.BOTTOM,
-    );
-  } finally {
-    _pendingCartAdds.remove(pendingKey);
-    _cartAddStateNotifier.value++;
+    return;
   }
+
+  unawaited(_enqueueCartMutation(
+    pendingKey,
+    () async {
+      try {
+        final token = await AuthTokenStorage().readSanctumToken();
+        if (token == null || token.isEmpty) {
+          throw const _CartMutationException('Please login to add items');
+        }
+
+        final resolvedVariant = await _resolveCartVariant(
+          productId: productId,
+          variantId: variantId,
+          variantType: variantType,
+          price: price,
+          stock: stock,
+          size: size,
+        );
+        if (resolvedVariant == null) {
+          throw _CartMutationException(
+            size == null || size.trim().isEmpty
+                ? 'Please select a size'
+                : 'Variant is required for this product',
+          );
+        }
+
+        await CartApiService().addItem(
+          sanctumToken: token,
+          productId: productId,
+          fashionVariantId:
+              resolvedVariant.type == 'fashion' ? resolvedVariant.id : null,
+          otherVariantId:
+              resolvedVariant.type == 'other' ? resolvedVariant.id : null,
+        );
+      } on DioException catch (exception) {
+        _rollbackLatestOptimisticUnit(cart, productId);
+        final message = exception.response?.data is Map
+            ? exception.response?.data['message']?.toString()
+            : null;
+        Fluttertoast.showToast(
+          msg: message ?? 'Could not update cart. Please try again.',
+          backgroundColor: Colors.white,
+          textColor: Colors.black,
+          gravity: ToastGravity.BOTTOM,
+        );
+      } on _CartMutationException catch (exception) {
+        _rollbackLatestOptimisticUnit(cart, productId);
+        Fluttertoast.showToast(
+          msg: exception.message,
+          backgroundColor: Colors.white,
+          textColor: Colors.black,
+          gravity: ToastGravity.BOTTOM,
+        );
+      } catch (_) {
+        _rollbackLatestOptimisticUnit(cart, productId);
+        Fluttertoast.showToast(
+          msg: 'Could not update cart. Please try again.',
+          backgroundColor: Colors.white,
+          textColor: Colors.black,
+          gravity: ToastGravity.BOTTOM,
+        );
+      }
+    },
+    onIdle: () async {
+      final token = await AuthTokenStorage().readSanctumToken();
+      if (token != null && token.isNotEmpty) {
+        await cart.syncFromServer(sanctumToken: token);
+      }
+    },
+  ));
+}
+
+Future<void> _enqueueCartMutation(
+  String key,
+  Future<void> Function() mutation, {
+  required Future<void> Function() onIdle,
+}) {
+  final previous = _cartMutationQueues[key] ?? Future<void>.value();
+  late final Future<void> next;
+  next = previous.then(
+    (_) => mutation(),
+    onError: (_, __) => mutation(),
+  );
+  _cartMutationQueues[key] = next;
+  return next.whenComplete(() {
+    if (!identical(_cartMutationQueues[key], next)) return;
+    _cartMutationQueues.remove(key);
+    unawaited(onIdle().catchError((_) {}));
+  });
+}
+
+void _rollbackLatestOptimisticUnit(CartProvider cart, int productId) {
+  final items = cart.itemsForProduct(productId);
+  if (items.isNotEmpty) cart.decrement(items.last.cartKey);
+}
+
+class _CartMutationException implements Exception {
+  const _CartMutationException(this.message);
+
+  final String message;
 }
 
 final ValueNotifier<int> _cartAddStateNotifier = ValueNotifier<int>(0);
-
-void _rollbackOptimisticAdd(
-  CartProvider cart,
-  CartItem? item,
-  int originalQuantity,
-) {
-  if (item == null) return;
-  if (originalQuantity == 0) {
-    cart.remove(item.cartKey);
-  } else {
-    cart.decrement(item.cartKey);
-  }
-}
 
 Future<void> _handleRemoveFromCart({
   required BuildContext context,
@@ -290,15 +277,25 @@ Future<void> _handleRemoveFromCart({
           ? cart.itemsForProduct(productId).first
           : null);
   if (item == null) return;
-  final token = await AuthTokenStorage().readSanctumToken();
-  if (token == null || token.isEmpty) return;
-
   final currentQuantity = item.quantity;
 
+  // Make decrement/removal feel immediate, then reconcile with Laravel.
   if (currentQuantity <= 1) {
     cart.remove(item.cartKey);
   } else {
     cart.decrement(item.cartKey);
+  }
+
+  final token = await AuthTokenStorage().readSanctumToken();
+  if (token == null || token.isEmpty) {
+    cart.restoreItem(item);
+    Fluttertoast.showToast(
+      msg: 'Please login to update your cart',
+      backgroundColor: Colors.white,
+      textColor: Colors.black,
+      gravity: ToastGravity.BOTTOM,
+    );
+    return;
   }
 
   try {
@@ -318,9 +315,30 @@ Future<void> _handleRemoveFromCart({
         );
       }
     } else {
-      await cart.syncFromServer(
-            sanctumToken: token,
-          );
+      // The user can tap minus before the add-triggered refresh attaches a
+      // server cart-item ID to this optimistic item. Find and delete that
+      // server item instead of syncing it back into the UI as quantity 1.
+      final serverItems = await cartApiService.fetchItems(sanctumToken: token);
+      CartSummaryItemModel? serverItem;
+      for (final candidate in serverItems) {
+        final matchesProduct = candidate.productId == item.productId;
+        final matchesVariant = item.variantId == null ||
+            item.variantId! <= 0 ||
+            candidate.variantId == item.variantId;
+        final matchesType = item.variantType == null ||
+            item.variantType!.isEmpty ||
+            candidate.variantType == item.variantType;
+        if (matchesProduct && matchesVariant && matchesType) {
+          serverItem = candidate;
+          break;
+        }
+      }
+      if (serverItem != null && serverItem.cartItemId > 0) {
+        await cartApiService.deleteItem(
+          sanctumToken: token,
+          cartItemId: serverItem.cartItemId,
+        );
+      }
       return;
     }
 
@@ -340,6 +358,8 @@ Future<void> _handleRemoveFromCart({
       return;
     }
 
+    cart.restoreItem(item);
+
     Fluttertoast.showToast(
       msg: statusCode == 401 || statusCode == 403
           ? 'Session expired. Please login again.'
@@ -349,6 +369,7 @@ Future<void> _handleRemoveFromCart({
       gravity: ToastGravity.BOTTOM,
     );
   } catch (_) {
+    cart.restoreItem(item);
     Fluttertoast.showToast(
       msg: 'Could not update cart item',
       backgroundColor: Colors.white,

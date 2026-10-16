@@ -3,6 +3,7 @@ import 'package:yi_app/Models/cart_checkout_arguments.dart';
 import 'package:yi_app/Models/cart_screen_arguments.dart';
 import 'package:yi_app/Models/product_detail_arguments.dart';
 import 'package:yi_app/Models/products_route_arguments.dart';
+import 'package:yi_app/Models/user_address.dart';
 import 'package:yi_app/Screens/Auth/login_screen.dart';
 import 'package:yi_app/Screens/Auth/name_entry_screen.dart';
 import 'package:yi_app/Screens/Auth/otp_verification_screen.dart';
@@ -193,7 +194,11 @@ class AppRouter {
         );
       case '/user/address':
         return ScalePageRoute(
-          builder: (_) => const UserAddressScreen(),
+          builder: (_) => UserAddressScreen(
+            initialAddress: settings.arguments is UserAddress
+                ? settings.arguments as UserAddress
+                : null,
+          ),
           animationDirection: AnimationDirection.rightToLeft,
         );
       case '/app/about':
@@ -252,7 +257,8 @@ class AppRouter {
     final isInternalProductRoute =
         uri.scheme.isEmpty && uri.path == '/product/detail';
 
-    if (!isProductDetailRoute || (!isYiProductLink && !isInternalProductRoute)) {
+    if (!isProductDetailRoute ||
+        (!isYiProductLink && !isInternalProductRoute)) {
       return null;
     }
 

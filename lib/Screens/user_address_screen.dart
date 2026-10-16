@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:location/location.dart' as location_package;
 import 'package:yi_app/Models/user_address.dart';
+import 'package:yi_app/Services/address_lookup_service.dart';
+import 'package:yi_app/UI/Widgets/Atoms/address_autocomplete_field.dart';
 import 'package:yi_app/Services/address_api_service.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/address_visibility_store.dart';
@@ -13,7 +15,9 @@ import '../UI/Widgets/Atoms/card_add_address.dart';
 import '../UI/Widgets/Atoms/card_address_screen.dart';
 
 class UserAddressScreen extends StatefulWidget {
-  const UserAddressScreen({super.key});
+  const UserAddressScreen({super.key, this.initialAddress});
+
+  final UserAddress? initialAddress;
 
   @override
   State<UserAddressScreen> createState() => _UserAddressScreenState();
@@ -23,6 +27,13 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
   final AddressApiService _addressApiService = AddressApiService();
   final AuthTokenStorage _authTokenStorage = AuthTokenStorage();
   final _formKey = GlobalKey<FormState>();
+  final _lookupService = AddressLookupService();
+  final _cityController = TextEditingController();
+  DeliveryEligibility? _eligibility;
+  String? _deliveryError;
+  bool _checkingDelivery = false;
+  int _locationRevision = 0;
+  int _formRevision = 0;
 
   final _fullNameController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -48,11 +59,18 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
   @override
   void initState() {
     super.initState();
+    final initialAddress = widget.initialAddress;
+    if (initialAddress != null) {
+      _editingAddress = initialAddress;
+      _fillAddressForm(initialAddress);
+      _isAddressFormVisible = true;
+    }
     _loadAddresses();
   }
 
   @override
   void dispose() {
+    _cityController.dispose();
     _fullNameController.dispose();
     _phoneController.dispose();
     _houseController.dispose();
@@ -67,8 +85,77 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
     super.dispose();
   }
 
+  void _invalidateLocation() {
+    _locationRevision++;
+    setState(() {
+      _latitude = null;
+      _longitude = null;
+      _eligibility = null;
+      _deliveryError = null;
+      _checkingDelivery = false;
+    });
+  }
+
+  void _selectPlace(AddressPlace place) {
+    _invalidateLocation();
+    setState(() {
+      _latitude = place.latitude;
+      _longitude = place.longitude;
+      _addressLine1Controller.text = place.street;
+      _localityController.text = place.locality;
+      _cityController.text = place.city;
+      _districtController.text = place.district;
+      _stateController.text = place.state;
+      _countryController.text = place.country;
+      _pinCodeController.text = place.pinCode;
+    });
+    _checkDelivery();
+  }
+
+  Future<bool> _checkDelivery() async {
+    if (!AddressLookupService.enabled) return true;
+    final revision = ++_locationRevision;
+    setState(() {
+      _checkingDelivery = true;
+      _eligibility = null;
+      _deliveryError = null;
+    });
+    try {
+      var latitude = _latitude;
+      var longitude = _longitude;
+      if (latitude == null || longitude == null) {
+        final coordinates = await _resolveCoordinatesFromAddress();
+        if (!mounted || revision != _locationRevision) return false;
+        if (coordinates == null) {
+          throw StateError(
+              'Select an address suggestion, use current location, or add more address details.');
+        }
+        latitude = coordinates.latitude;
+        longitude = coordinates.longitude;
+      }
+      final result = await _lookupService.check(latitude, longitude);
+      if (!mounted || revision != _locationRevision) return false;
+      setState(() {
+        _latitude = latitude;
+        _longitude = longitude;
+        _eligibility = result;
+      });
+      return result.deliverable;
+    } catch (error) {
+      if (mounted && revision == _locationRevision) {
+        setState(() => _deliveryError = AddressLookupService.messageFor(error));
+      }
+      return false;
+    } finally {
+      if (mounted && revision == _locationRevision) {
+        setState(() => _checkingDelivery = false);
+      }
+    }
+  }
+
   Future<void> _useCurrentLocation() async {
     FocusScope.of(context).unfocus();
+    _invalidateLocation();
 
     setState(() {
       _isDetectingLocation = true;
@@ -105,6 +192,7 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
         accuracy: location_package.LocationAccuracy.high,
       );
       final position = await location.getLocation();
+      if (!mounted) return;
       final latitude = position.latitude;
       final longitude = position.longitude;
 
@@ -113,7 +201,11 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
         return;
       }
 
+      // Keep the GPS fix even when the address lookup is unavailable.
+      _latitude = latitude;
+      _longitude = longitude;
       final placemarks = await placemarkFromCoordinates(latitude, longitude);
+      if (!mounted) return;
       if (placemarks.isEmpty) {
         _latitude = latitude;
         _longitude = longitude;
@@ -127,6 +219,7 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
         place.subLocality,
         place.locality,
       ]);
+      _cityController.text = place.locality?.trim() ?? '';
       _districtController.text = _firstFilled([
         place.subAdministrativeArea,
         place.locality,
@@ -147,12 +240,15 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
       _showMessage('Current location added. Please review before saving.');
     } catch (exception) {
       debugPrint('Address location autofill failed: $exception');
-      _showMessage('Could not autofill address from current location.');
+      _showMessage(_latitude != null && _longitude != null
+          ? 'Location detected. Please enter the address details manually.'
+          : 'Could not detect your location. Please try again.');
     } finally {
       if (mounted) {
         setState(() {
           _isDetectingLocation = false;
         });
+        if (_latitude != null && _longitude != null) await _checkDelivery();
       }
     }
   }
@@ -201,7 +297,10 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
   }
 
   Future<void> _saveAddress() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isSavingAddress || _isDetectingLocation) return;
+    if (AddressLookupService.enabled &&
+        (_checkingDelivery || _eligibility?.deliverable != true)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
 
     setState(() {
       _isSavingAddress = true;
@@ -213,6 +312,9 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
         _showMessage('Please login again to save address.');
         return;
       }
+
+      // Recheck before saving; the addresses API must enforce this again.
+      if (!await _checkDelivery() || !mounted) return;
 
       if (_latitude == null || _longitude == null) {
         final coordinates = await _resolveCoordinatesFromAddress();
@@ -253,9 +355,15 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
       });
       _clearAddressForm();
       _showMessage('Address saved.');
+      if (widget.initialAddress != null && mounted) {
+        Navigator.of(context).pop(savedAddress);
+      }
     } on DioException catch (exception) {
       debugPrint('Address save failed: ${exception.response?.data}');
-      _showMessage('Could not save address.');
+      _showMessage(
+        _apiErrorMessage(exception.response?.data) ??
+            'Could not save address. Please check your connection and try again.',
+      );
     } catch (exception) {
       debugPrint('Address save failed: $exception');
       _showMessage('Could not save address.');
@@ -294,6 +402,7 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
       _addressLine2Controller.text.trim(),
       _landmarkController.text.trim(),
       _localityController.text.trim(),
+      _cityController.text.trim(),
       _districtController.text.trim(),
       _stateController.text.trim(),
       _countryController.text.trim(),
@@ -302,14 +411,21 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
   }
 
   void _editAddress(UserAddress address) {
+    if (_isSavingAddress || _isDetectingLocation) return;
+    _locationRevision++;
+    _formRevision++;
+    _eligibility = null;
+    _deliveryError = null;
     _fillAddressForm(address);
     setState(() {
       _editingAddress = address;
       _isAddressFormVisible = true;
     });
+    _checkDelivery();
   }
 
   Future<void> _deleteAddress(UserAddress address) async {
+    if (_isSavingAddress || _isDetectingLocation) return;
     final addressId = address.id;
     if (addressId == null) {
       _showMessage('This address cannot be deleted because it has no id.');
@@ -363,6 +479,12 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
   }
 
   void _clearAddressForm() {
+    _locationRevision++;
+    _formRevision++;
+    _eligibility = null;
+    _deliveryError = null;
+    _checkingDelivery = false;
+    _cityController.clear();
     _fullNameController.clear();
     _phoneController.clear();
     _houseController.clear();
@@ -388,6 +510,7 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
       addressLine2: _addressLine2Controller.text.trim(),
       landmark: _landmarkController.text.trim(),
       locality: _localityController.text.trim(),
+      city: _cityController.text.trim(),
       district: _districtController.text.trim(),
       state: _stateController.text.trim(),
       country: _countryController.text.trim(),
@@ -407,6 +530,7 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
     _addressLine2Controller.text = address.addressLine2;
     _landmarkController.text = address.landmark;
     _localityController.text = address.locality;
+    _cityController.text = address.city;
     _districtController.text = address.district;
     _stateController.text = address.state;
     _countryController.text = address.country;
@@ -468,6 +592,7 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
           children: [
             AddNewAddressCard(
               onTap: () {
+                if (_isSavingAddress || _isDetectingLocation) return;
                 setState(() {
                   if (_isAddressFormVisible && _editingAddress == null) {
                     _isAddressFormVisible = false;
@@ -508,6 +633,14 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (AddressLookupService.enabled)
+              AddressAutocompleteField(
+                key: ValueKey(_formRevision),
+                service: _lookupService,
+                enabled: !_isSavingAddress && !_isDetectingLocation,
+                onChanged: _invalidateLocation,
+                onSelected: _selectPlace,
+              ),
             _buildTextField(
               controller: _fullNameController,
               label: 'Full Name *',
@@ -531,7 +664,7 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
             ),
             _buildTextField(
               controller: _addressLine2Controller,
-              label: 'Address Line 2',
+              label: 'Building name / Address Line 2',
             ),
             _buildTextField(
               controller: _landmarkController,
@@ -539,8 +672,14 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
             ),
             _buildTextField(
               controller: _localityController,
-              label: 'Locality',
+              label: 'Locality *',
+              validator: _requiredValidator,
             ),
+            if (AddressLookupService.enabled)
+              _buildTextField(
+                controller: _cityController,
+                label: 'City',
+              ),
             _buildTextField(
               controller: _districtController,
               label: 'District *',
@@ -562,7 +701,9 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
               validator: _requiredValidator,
             ),
             OutlinedButton.icon(
-              onPressed: _isDetectingLocation ? null : _useCurrentLocation,
+              onPressed: _isDetectingLocation || _isSavingAddress
+                  ? null
+                  : _useCurrentLocation,
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.black,
                 side: const BorderSide(color: Colors.black),
@@ -580,8 +721,15 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
               ),
             ),
             const SizedBox(height: 8),
+            if (AddressLookupService.enabled) _buildDeliveryStatus(),
             ElevatedButton(
-              onPressed: _isSavingAddress ? null : _saveAddress,
+              onPressed: _isSavingAddress ||
+                      _isDetectingLocation ||
+                      _checkingDelivery ||
+                      (AddressLookupService.enabled &&
+                          _eligibility?.deliverable != true)
+                  ? null
+                  : _saveAddress,
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.black,
                 foregroundColor: Colors.white,
@@ -610,6 +758,19 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
       padding: const EdgeInsets.only(bottom: 10),
       child: TextFormField(
         controller: controller,
+        enabled: !_isSavingAddress && !_isDetectingLocation,
+        onChanged: (_) {
+          if (controller == _addressLine1Controller ||
+              controller == _localityController ||
+              controller == _cityController ||
+              controller == _districtController ||
+              controller == _stateController ||
+              controller == _countryController ||
+              controller == _pinCodeController) {
+            _invalidateLocation();
+            setState(() => _formRevision++);
+          }
+        },
         keyboardType: keyboardType,
         validator: validator,
         textCapitalization: TextCapitalization.words,
@@ -630,6 +791,52 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildDeliveryStatus() {
+    final colors = Theme.of(context).colorScheme;
+    final allowed = _eligibility?.deliverable;
+    final message = _checkingDelivery
+        ? 'Checking delivery availability...'
+        : allowed == false
+            ? DeliveryEligibility.outsideMessage
+            : allowed == true
+                ? 'Delivery is available at this address.'
+                : _deliveryError ??
+                    'Choose a location to check delivery within 15 km.';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: allowed == false || _deliveryError != null
+            ? colors.errorContainer
+            : colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          if (_checkingDelivery)
+            const AppInlineLoader(size: 18)
+          else
+            Icon(
+                allowed == true
+                    ? Icons.check_circle_outline
+                    : Icons.location_on_outlined,
+                size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Text(message)),
+        ]),
+        if (!_checkingDelivery && allowed != true)
+          TextButton(
+            onPressed: _isSavingAddress || _isDetectingLocation
+                ? null
+                : _checkDelivery,
+            child: Text(_deliveryError != null
+                ? 'Retry delivery check'
+                : 'Check delivery'),
+          ),
+      ]),
     );
   }
 

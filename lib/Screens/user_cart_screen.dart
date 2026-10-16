@@ -73,9 +73,7 @@ class _CartScreenState extends State<CartScreen> {
         _showSelectionUi = _isSelectionMode || selectedAddress == null;
       });
 
-      if (!_isSelectionMode &&
-          selectedAddress != null &&
-          !_didAutoOpenReview) {
+      if (!_isSelectionMode && selectedAddress != null && !_didAutoOpenReview) {
         _didAutoOpenReview = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
@@ -130,6 +128,20 @@ class _CartScreenState extends State<CartScreen> {
     await _loadAddresses();
   }
 
+  Future<void> _editAddress(UserAddress address) async {
+    final result = await Navigator.of(context).pushNamed(
+      '/user/address',
+      arguments: address,
+    );
+    await _loadAddresses();
+    if (!mounted || result is! UserAddress) return;
+    setState(() {
+      if (_selectedAddress?.id == result.id) {
+        _selectedAddress = result;
+      }
+    });
+  }
+
   Future<void> _continueToCart() async {
     final address = _selectedAddress;
     if (address == null) {
@@ -172,8 +184,8 @@ class _CartScreenState extends State<CartScreen> {
   Widget build(BuildContext context) {
     final showSelectionUi = _isSelectionMode || _showSelectionUi;
     final visibleAddresses = _orderedAddressesForSelection();
-    final canContinue = _selectedAddress != null &&
-        !_isAddressDisabled(_selectedAddress!);
+    final canContinue =
+        _selectedAddress != null && !_isAddressDisabled(_selectedAddress!);
 
     if (_errorMessage != null) {
       return Scaffold(
@@ -200,9 +212,9 @@ class _CartScreenState extends State<CartScreen> {
     }
 
     if (!showSelectionUi) {
-      return Scaffold(
+      return const Scaffold(
         backgroundColor: AppColors.greyWhiteColor,
-        body: const SafeArea(
+        body: SafeArea(
           child: Padding(
             padding: EdgeInsets.all(10),
             child: AddressLoadingList(),
@@ -237,6 +249,7 @@ class _CartScreenState extends State<CartScreen> {
                     disabled: _isAddressDisabled(address),
                     showDefaultBadge: _isDefaultAddress(address),
                     onSelected: () => _selectAddress(address),
+                    onEdit: () => _editAddress(address),
                   ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -321,6 +334,7 @@ class _AddressChoiceTile extends StatelessWidget {
     required this.disabled,
     required this.showDefaultBadge,
     required this.onSelected,
+    required this.onEdit,
   });
 
   final UserAddress address;
@@ -328,6 +342,7 @@ class _AddressChoiceTile extends StatelessWidget {
   final bool disabled;
   final bool showDefaultBadge;
   final VoidCallback onSelected;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -337,6 +352,12 @@ class _AddressChoiceTile extends StatelessWidget {
       child: CheckboxListTile(
         value: selected,
         onChanged: disabled ? null : (_) => onSelected(),
+        secondary: IconButton(
+          tooltip: 'Edit address',
+          onPressed: onEdit,
+          icon: const Icon(Icons.edit_outlined),
+          color: AppColors.primaryGreenColor,
+        ),
         title: Row(
           children: [
             Expanded(child: Text(address.fullName)),

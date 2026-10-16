@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:yi_app/UI/Widgets/Atoms/delivery_area_notice.dart';
 import 'package:lottie/lottie.dart';
 import 'package:provider/provider.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
@@ -70,13 +71,6 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
   }
 
   Future<void> _loadSummaryIfNeeded() async {
-    if (_summary != null) {
-      setState(() {
-        _isLoading = false;
-      });
-      return;
-    }
-
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -137,6 +131,9 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
         summary.items.isEmpty ||
         charges == null ||
         hasOutOfStockItems ||
+        !summary.canDeliver ||
+        _isLoading ||
+        _errorMessage != null ||
         _isPlacingOrder) {
       return;
     }
@@ -571,7 +568,8 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
               grandTotal: priceSummary.grandTotal,
               formatCurrency: _formatCurrency,
               onPlaceOrder: _placeOrder,
-              isDisabled: hasOutOfStockItems || _isPlacingOrder,
+              isDisabled:
+                  hasOutOfStockItems || _isPlacingOrder || !summary!.canDeliver,
               label: hasOutOfStockItems ? 'Out of stock' : 'Place Order',
             )
           : null,
@@ -602,6 +600,11 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
                     ),
                   )
                 else ...[
+                  if (!summary.canDeliver)
+                    DeliveryAreaNotice(
+                      summary: priceSummary,
+                      onChangeAddress: () => Navigator.of(context).pop(),
+                    ),
                   CartPriceDetailWidget(
                     summary: summary.summary,
                     items: cartItems,

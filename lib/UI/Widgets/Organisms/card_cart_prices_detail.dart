@@ -74,9 +74,8 @@ class CartPriceDetailWidget extends StatelessWidget {
                 _BillRow(
                   title: 'Delivery charge',
                   value: _formatDeliveryCharge(cartSummary.deliveryCharge),
-                  valueColor: cartSummary.deliveryCharge <= 0
-                      ? Colors.green
-                      : null,
+                  valueColor:
+                      cartSummary.deliveryCharge <= 0 ? Colors.green : null,
                   subtitle: showDistance
                       ? '(Distance: ${_formatDistance(cartSummary)})'
                       : null,
@@ -144,6 +143,7 @@ String _formatDeliveryCharge(double amount) {
 }
 
 String _formatDistance(CartPriceSummaryModel summary) {
+  if (!summary.hasValidDistance) return 'Unavailable';
   final label = summary.distanceLabel.trim();
   if (label.isNotEmpty) return label;
 

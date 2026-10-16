@@ -26,6 +26,8 @@ class CartSummaryModel {
 
   bool get hasCharges => summary != null;
 
+  bool get canDeliver => summary?.isWithinDeliveryArea ?? false;
+
   factory CartSummaryModel.emptyBasket({
     String? message,
     String? logoUrl,
@@ -43,9 +45,8 @@ class CartSummaryModel {
     final rawSummary = json['summary'];
     return CartSummaryModel(
       items: CartSummaryItemModel.listFromJson(rawItems),
-      summary: rawSummary is Map
-          ? CartPriceSummaryModel.fromJson(rawSummary)
-          : null,
+      summary:
+          rawSummary is Map ? CartPriceSummaryModel.fromJson(rawSummary) : null,
       deliveryAddress: rawAddress is Map
           ? UserAddress.fromJson(Map<dynamic, dynamic>.from(rawAddress))
           : null,
@@ -97,6 +98,33 @@ class CartSummaryItemModel {
   final int? stock;
   final String? imageUrl;
   final int? variantId;
+
+  CartSummaryItemModel copyWithQuantity(int quantity) {
+    final safeQuantity = quantity < 0 ? 0 : quantity;
+    final nextMrp = mrp * safeQuantity;
+    final nextSelling = unitPrice * safeQuantity;
+    return CartSummaryItemModel(
+      cartItemId: cartItemId,
+      productId: productId,
+      productName: productName,
+      brandName: brandName,
+      size: size,
+      variantLabel: variantLabel,
+      variantName: variantName,
+      variantType: variantType,
+      color: color,
+      quantity: safeQuantity,
+      unitPrice: unitPrice,
+      mrp: mrp,
+      totalMrp: nextMrp,
+      totalSellingPrice: nextSelling,
+      discount: nextMrp > nextSelling ? nextMrp - nextSelling : 0,
+      totalPrice: nextSelling,
+      stock: stock,
+      imageUrl: imageUrl,
+      variantId: variantId,
+    );
+  }
 
   static List<CartSummaryItemModel> listFromJson(dynamic rawItems) {
     return rawItems is List
@@ -175,7 +203,7 @@ class CartPriceSummaryModel {
     required this.totalMrp,
     required this.totalSellingPrice,
     required this.discount,
-    this.distanceKm = 0,
+    this.distanceKm = double.nan,
     this.distanceLabel = '',
     required this.deliveryCharge,
     required this.platformFee,
@@ -195,6 +223,35 @@ class CartPriceSummaryModel {
   final double carryBagFee;
   final double lateNightCharge;
   final double grandTotal;
+
+  CartPriceSummaryModel copyWithTotals({
+    required double subtotal,
+    required double totalMrp,
+    required double totalSellingPrice,
+    required double discount,
+    required double grandTotal,
+  }) {
+    return CartPriceSummaryModel(
+      subtotal: subtotal,
+      totalMrp: totalMrp,
+      totalSellingPrice: totalSellingPrice,
+      discount: discount,
+      distanceKm: distanceKm,
+      distanceLabel: distanceLabel,
+      deliveryCharge: deliveryCharge,
+      platformFee: platformFee,
+      carryBagFee: carryBagFee,
+      lateNightCharge: lateNightCharge,
+      grandTotal: grandTotal,
+    );
+  }
+
+  static const double maxDeliveryDistanceKm = 15;
+
+  bool get hasValidDistance => distanceKm.isFinite && distanceKm >= 0;
+
+  bool get isWithinDeliveryArea =>
+      hasValidDistance && distanceKm <= maxDeliveryDistanceKm;
 
   factory CartPriceSummaryModel.fromJson(Map<dynamic, dynamic> json) {
     final rawDistance = json['distance_km'];
@@ -245,7 +302,7 @@ double _parseDistanceValue(dynamic value) {
   if (value is num) return value.toDouble();
 
   final text = value?.toString().trim() ?? '';
-  if (text.isEmpty) return 0;
+  if (text.isEmpty) return double.nan;
 
   final normalized = text.toUpperCase();
   if (normalized.endsWith('KM')) {
@@ -261,7 +318,7 @@ double _parseDistanceValue(dynamic value) {
     if (meters != null) return meters / 1000;
   }
 
-  return double.tryParse(text) ?? 0;
+  return double.tryParse(text) ?? double.nan;
 }
 
 String? _readDistanceLabel(dynamic value) {

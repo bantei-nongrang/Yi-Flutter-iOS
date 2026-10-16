@@ -8,6 +8,7 @@ class UserAddress {
     required this.addressLine2,
     required this.landmark,
     required this.locality,
+    this.city = '',
     required this.district,
     required this.state,
     required this.country,
@@ -26,6 +27,7 @@ class UserAddress {
   final String addressLine2;
   final String landmark;
   final String locality;
+  final String city;
   final String district;
   final String state;
   final String country;
@@ -56,6 +58,7 @@ class UserAddress {
           _readString(json, ['address_line_2', 'addressLine2', 'address2']),
       landmark: _readString(json, ['landmark']),
       locality: _readString(json, ['locality']),
+      city: _readString(json, ['city']),
       district: _readString(json, ['district']),
       state: _readString(json, ['state']),
       country: _readString(json, ['country']),
@@ -76,6 +79,7 @@ class UserAddress {
       'address_line_2': addressLine2,
       'landmark': landmark,
       'locality': locality,
+      if (city.isNotEmpty) 'city': city,
       'district': district,
       'state': state,
       'country': country,
@@ -96,6 +100,7 @@ class UserAddress {
     String? addressLine2,
     String? landmark,
     String? locality,
+    String? city,
     String? district,
     String? state,
     String? country,
@@ -114,6 +119,7 @@ class UserAddress {
       addressLine2: addressLine2 ?? this.addressLine2,
       landmark: landmark ?? this.landmark,
       locality: locality ?? this.locality,
+      city: city ?? this.city,
       district: district ?? this.district,
       state: state ?? this.state,
       country: country ?? this.country,
@@ -131,6 +137,7 @@ class UserAddress {
       addressLine1,
       addressLine2,
       locality,
+      city,
       district,
       state,
       pinCode,

@@ -58,6 +58,8 @@ class CartItem {
 
 class CartProvider extends ChangeNotifier {
   final Map<String, CartItem> _items = {};
+  // A server read must not overwrite a user action made while it was loading.
+  int _localChangeVersion = 0;
 
   List<CartItem> get items => _items.values.toList(growable: false);
 
@@ -234,6 +236,7 @@ class CartProvider extends ChangeNotifier {
             stock: stock,
           );
 
+    _localChangeVersion++;
     notifyListeners();
     return true;
   }
@@ -252,6 +255,7 @@ class CartProvider extends ChangeNotifier {
     }
 
     _items[cartKey] = item.copyWith(quantity: item.quantity + 1);
+    _localChangeVersion++;
     notifyListeners();
   }
 
@@ -265,13 +269,45 @@ class CartProvider extends ChangeNotifier {
       _items[cartKey] = item.copyWith(quantity: item.quantity - 1);
     }
 
+    _localChangeVersion++;
+    notifyListeners();
+  }
+
+  /// Sets a server-backed cart line to an exact quantity. Cart Review uses the
+  /// Laravel cart-item id, avoiding fragile matching by product label/size.
+  void setQuantityForCartItem(int cartItemId, int quantity) {
+    String? cartKey;
+    CartItem? item;
+    for (final entry in _items.entries) {
+      if (entry.value.cartItemId == cartItemId) {
+        cartKey = entry.key;
+        item = entry.value;
+        break;
+      }
+    }
+    if (cartKey == null || item == null) return;
+
+    if (quantity <= 0) {
+      _items.remove(cartKey);
+    } else {
+      _items[cartKey] = item.copyWith(quantity: quantity);
+    }
+    _localChangeVersion++;
     notifyListeners();
   }
 
   void remove(String cartKey) {
     if (_items.remove(cartKey) != null) {
+      _localChangeVersion++;
       notifyListeners();
     }
+  }
+
+  /// Restores one optimistic cart change when its backend mutation fails.
+  void restoreItem(CartItem item) {
+    _items[item.cartKey] = item;
+    _localChangeVersion++;
+    notifyListeners();
   }
 
   void removeByIdentity({
@@ -287,6 +323,7 @@ class CartProvider extends ChangeNotifier {
       size: size,
     );
     if (_items.remove(key) != null) {
+      _localChangeVersion++;
       notifyListeners();
       return;
     }
@@ -294,6 +331,7 @@ class CartProvider extends ChangeNotifier {
     final matches =
         _items.values.where((item) => item.productId == productId).toList();
     if (matches.length == 1 && _items.remove(matches.first.cartKey) != null) {
+      _localChangeVersion++;
       notifyListeners();
     }
   }
@@ -302,12 +340,14 @@ class CartProvider extends ChangeNotifier {
     if (_items.isEmpty) return;
 
     _items.clear();
+    _localChangeVersion++;
     notifyListeners();
   }
 
   Future<void> syncFromServer({
     required String sanctumToken,
   }) async {
+    final syncStartedAtVersion = _localChangeVersion;
     final apiItems = await CartApiService().fetchItems(
       sanctumToken: sanctumToken,
     );
@@ -350,6 +390,10 @@ class CartProvider extends ChangeNotifier {
               stock: nextItem.stock,
             );
     }
+
+    // Ignore a stale response. For example, a user may tap minus while a
+    // previous add-triggered sync is still in flight.
+    if (syncStartedAtVersion != _localChangeVersion) return;
 
     _items
       ..clear()

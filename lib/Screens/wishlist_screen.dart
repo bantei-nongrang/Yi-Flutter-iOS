@@ -7,6 +7,8 @@ import 'package:yi_app/Services/wishlist_api_service.dart';
 import 'package:yi_app/app_colors.dart';
 import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 import 'package:yi_app/UI/Widgets/Atoms/cart_badge_icon.dart';
+import 'package:yi_app/UI/Widgets/Atoms/add_to_cart_button.dart';
+import 'package:yi_app/UI/Widgets/Atoms/cached_product_image.dart';
 import 'package:yi_app/UI/Widgets/Organisms/home_screen_floating_action_button_widget.dart';
 
 class WishlistScreen extends StatefulWidget {
@@ -212,10 +214,10 @@ class _WishlistScreenState extends State<WishlistScreen> {
           }
 
           return ListView.separated(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 20),
             physics: const BouncingScrollPhysics(),
             itemCount: items.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 10),
+            separatorBuilder: (context, index) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               return _WishlistItemCard(
                 item: items[index],
@@ -297,15 +299,33 @@ class _WishlistItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
+      elevation: 1,
+      shadowColor: const Color(0x14000000),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xffE8ECEF)),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          height: 136,
+          decoration: const BoxDecoration(
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x0D000000),
+                blurRadius: 8,
+                offset: Offset(0, 3),
+              ),
+            ],
+          ),
           padding: const EdgeInsets.all(10),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(14),
                 child: _WishlistItemImage(imageUrl: item.imageUrl),
               ),
               const SizedBox(width: 12),
@@ -326,7 +346,12 @@ class _WishlistItemCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         item.brandName,
-                        style: Theme.of(context).textTheme.displaySmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xff6B7280),
+                        ),
                       ),
                     ],
                     if (item.sellingPrice.isNotEmpty) ...[
@@ -338,15 +363,18 @@ class _WishlistItemCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (item.productDescription.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        item.productDescription,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.black87),
+                    const Spacer(),
+                    if (item.productId > 0)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: buildAddToCartButton(
+                          productId: item.productId,
+                          productName: item.productName,
+                          price: item.sellingPrice,
+                          imageUrl: item.imageUrl,
+                          compact: true,
+                        ),
                       ),
-                    ],
                   ],
                 ),
               ),
@@ -375,8 +403,8 @@ class _WishlistItemImage extends StatelessWidget {
     final url = imageUrl;
     if (url == null || url.isEmpty) {
       return const SizedBox(
-        height: 84,
-        width: 84,
+        height: 106,
+        width: 106,
         child: Icon(
           Icons.image_not_supported_outlined,
           color: Colors.grey,
@@ -384,21 +412,21 @@ class _WishlistItemImage extends StatelessWidget {
       );
     }
 
-    return Image.network(
-      url,
-      height: 84,
-      width: 84,
+    return CachedProductImage(
+      imageUrl: url,
+      height: 106,
+      width: 106,
+      memCacheWidth: 212,
+      memCacheHeight: 212,
       fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) {
-        return const SizedBox(
-          height: 84,
-          width: 84,
-          child: Icon(
-            Icons.image_not_supported_outlined,
-            color: Colors.grey,
-          ),
-        );
-      },
+      errorWidget: const SizedBox(
+        height: 106,
+        width: 106,
+        child: Icon(
+          Icons.image_not_supported_outlined,
+          color: Colors.grey,
+        ),
+      ),
     );
   }
 }

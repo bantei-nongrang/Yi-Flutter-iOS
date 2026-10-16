@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:yi_app/UI/Widgets/Atoms/cached_product_image.dart';
 import 'package:yi_app/Models/front_page_product_model.dart';
 import 'package:yi_app/Models/product_detail_arguments.dart';
 import 'package:yi_app/product_image_constants.dart';
@@ -201,21 +202,11 @@ class _ProductListImage extends StatelessWidget {
       );
     }
 
-    return Image.network(
-      url,
+    return CachedProductImage(
+      imageUrl: url,
       width: double.infinity,
       height: double.infinity,
       fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) {
-        return const SizedBox(
-          width: double.infinity,
-          height: double.infinity,
-          child: Icon(
-            Icons.image_not_supported_outlined,
-            color: Colors.grey,
-          ),
-        );
-      },
     );
   }
 }

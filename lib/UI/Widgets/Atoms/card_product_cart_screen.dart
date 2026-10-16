@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:yi_app/Models/cart_summary_model.dart';
 import 'package:yi_app/Models/product_detail_arguments.dart';
 import 'package:yi_app/Providers/cart_provider.dart';
+import 'package:yi_app/UI/Widgets/Atoms/cached_product_image.dart';
 
 import '../../../app_colors.dart';
 
@@ -13,12 +14,14 @@ class CartProductCard extends StatelessWidget {
     this.summaryItem,
     this.onIncrement,
     this.onDecrement,
+    this.onRemove,
   });
 
   final CartItem? item;
   final CartSummaryItemModel? summaryItem;
   final VoidCallback? onIncrement;
   final VoidCallback? onDecrement;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -102,7 +105,9 @@ class CartProductCard extends StatelessWidget {
                       ),
                     ),
                     clipBehavior: Clip.antiAlias,
-                    child: _CartProductImage(imageUrl: imageUrl),
+                    child: RepaintBoundary(
+                      child: _CartProductImage(imageUrl: imageUrl),
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -192,62 +197,83 @@ class CartProductCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Container(
-              height: 30,
-              width: MediaQuery.sizeOf(context).width < 360 ? 88 : 105,
-              padding: const EdgeInsets.symmetric(horizontal: 0),
-              decoration: BoxDecoration(
-                color: AppColors.primaryGreenColor,
-                borderRadius: BorderRadius.circular(8.0),
-              ),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () {
-                      if (onDecrement != null) {
-                        onDecrement!();
-                      } else if (localItem != null) {
-                        context.read<CartProvider>().decrement(localItem.cartKey);
-                      }
-                    },
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                SizedBox(
+                  width: 30,
+                  height: 30,
+                  child: IconButton(
+                    tooltip: 'Remove item',
+                    onPressed: onRemove,
                     padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
                     icon: const Icon(
-                      Icons.remove,
-                      color: Colors.white,
-                      size: 10,
+                      Icons.delete_outline_rounded,
+                      size: 19,
+                      color: Colors.black54,
                     ),
                   ),
-                  Expanded(
-                    child: Text(
-                      quantity.toString(),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white),
-                    ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  height: 30,
+                  width: MediaQuery.sizeOf(context).width < 360 ? 88 : 105,
+                  padding: const EdgeInsets.symmetric(horizontal: 0),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryGreenColor,
+                    borderRadius: BorderRadius.circular(8.0),
                   ),
-                  IconButton(
-                    onPressed: localItem?.stock != null &&
-                            localItem!.quantity >= localItem.stock!
-                        ? null
-                        : isOutOfStock
+                  child: Row(
+                    children: [
+                      IconButton(
+                        onPressed: () {
+                          if (onDecrement != null) {
+                            onDecrement!();
+                          } else if (localItem != null) {
+                            context.read<CartProvider>().decrement(localItem.cartKey);
+                          }
+                        },
+                        padding: EdgeInsets.zero,
+                        icon: const Icon(
+                          Icons.remove,
+                          color: Colors.white,
+                          size: 10,
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          quantity.toString(),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: localItem?.stock != null &&
+                                localItem!.quantity >= localItem.stock!
                             ? null
-                            : () {
-                                if (onIncrement != null) {
-                                  onIncrement!();
-                                } else if (localItem != null) {
-                                  context
-                                      .read<CartProvider>()
-                                      .increment(localItem.cartKey);
-                                }
-                              },
-                    padding: EdgeInsets.zero,
-                    icon: const Icon(
-                      Icons.add,
-                      color: Colors.white,
-                      size: 10,
-                    ),
+                            : isOutOfStock
+                                ? null
+                                : () {
+                                    if (onIncrement != null) {
+                                      onIncrement!();
+                                    } else if (localItem != null) {
+                                      context
+                                          .read<CartProvider>()
+                                          .increment(localItem.cartKey);
+                                    }
+                                  },
+                        padding: EdgeInsets.zero,
+                        icon: const Icon(
+                          Icons.add,
+                          color: Colors.white,
+                          size: 10,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ),
@@ -372,15 +398,17 @@ class _CartProductImage extends StatelessWidget {
       );
     }
 
-    return Image.network(
-      url,
+    return CachedProductImage(
+      key: ValueKey(url),
+      imageUrl: url,
       fit: BoxFit.contain,
-      errorBuilder: (context, error, stackTrace) {
-        return const Icon(
-          Icons.image_not_supported_outlined,
-          color: Colors.grey,
-        );
-      },
+      memCacheWidth: 216,
+      memCacheHeight: 216,
+      placeholder: const ColoredBox(color: Color(0xffF3F5F7)),
+      errorWidget: const Icon(
+        Icons.image_not_supported_outlined,
+        color: Colors.grey,
+      ),
     );
   }
 }

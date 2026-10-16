@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:yi_app/UI/Widgets/Atoms/delivery_area_notice.dart';
 import 'package:provider/provider.dart';
 import 'package:yi_app/Models/cart_checkout_arguments.dart';
 import 'package:yi_app/Models/cart_screen_arguments.dart';
@@ -14,7 +17,6 @@ import 'package:yi_app/app_colors.dart';
 import '../UI/Widgets/Atoms/card_cancellation_policy.dart';
 import '../UI/Widgets/Atoms/app_loading.dart';
 import '../UI/Widgets/Atoms/card_product_cart_screen.dart';
-import '../UI/Widgets/Organisms/card_apply_coupon.dart';
 import '../UI/Widgets/Organisms/card_cart_prices_detail.dart';
 
 class CartReviewScreen extends StatefulWidget {
@@ -35,7 +37,10 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
   final CartApiService _cartApiService = CartApiService();
 
   bool _isLoading = true;
-  bool _isUpdatingCart = false;
+  final Map<int, Timer> _quantityDebounces = <int, Timer>{};
+  final Map<int, int> _quantityRevisions = <int, int>{};
+  final Map<int, CartItem> _pendingOriginalCartItems = <int, CartItem>{};
+  CartSummaryModel? _lastConfirmedSummary;
   String? _errorMessage;
   String? _emptyStateLogoUrl;
   CartSummaryModel? _summary;
@@ -46,6 +51,14 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
     super.initState();
     _address = widget.arguments.address;
     _loadSummary();
+  }
+
+  @override
+  void dispose() {
+    for (final timer in _quantityDebounces.values) {
+      timer.cancel();
+    }
+    super.dispose();
   }
 
   Future<void> _loadSummary() async {
@@ -61,15 +74,32 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
         throw StateError('Please login to view cart.');
       }
 
-      final summary = await _cartApiService.fetchSummary(
+      final addressId = _address.id;
+      if (addressId == null) {
+        throw StateError('Please choose a saved delivery address.');
+      }
+      var summary = await _cartApiService.fetchSummary(
         sanctumToken: token,
         addressBookId: _address.id,
       );
+      // Only update a non-empty cart when its address actually changes.
+      if (summary.items.isNotEmpty &&
+          summary.deliveryAddress?.id != addressId) {
+        await _addressApiService.changeCartAddress(
+          sanctumToken: token,
+          addressId: addressId,
+        );
+        summary = await _cartApiService.fetchSummary(
+          sanctumToken: token,
+          addressBookId: addressId,
+        );
+      }
 
       if (!mounted) return;
       final deliveryAddress = summary.deliveryAddress;
       setState(() {
         _summary = summary;
+        _lastConfirmedSummary = summary;
         _emptyStateLogoUrl = summary.emptyLogoUrl;
         if (deliveryAddress != null) {
           _address = _preserveAddressFlags(deliveryAddress, _address);
@@ -112,16 +142,79 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
     }
   }
 
-  Future<void> _updateQuantity(CartSummaryItemModel item, int quantity) async {
-    final token = await _authTokenStorage.readSanctumToken();
-    if (token == null || token.isEmpty || _isUpdatingCart) return;
+  void _updateQuantity(CartSummaryItemModel item, int quantity) {
+    final currentSummary = _summary;
+    if (currentSummary == null) return;
+    final safeQuantity = quantity.clamp(0, item.stock ?? quantity) as int;
+    if (safeQuantity == item.quantity) return;
 
+    _applyOptimisticQuantity(item, safeQuantity);
+    final revision = (_quantityRevisions[item.cartItemId] ?? 0) + 1;
+    _quantityRevisions[item.cartItemId] = revision;
+    _quantityDebounces.remove(item.cartItemId)?.cancel();
+    _quantityDebounces[item.cartItemId] = Timer(
+      const Duration(milliseconds: 280),
+      () => _commitQuantity(item, safeQuantity, revision),
+    );
+  }
+
+  void _applyOptimisticQuantity(CartSummaryItemModel item, int quantity) {
+    final summary = _summary;
+    if (summary == null) return;
+    // Replace in place. Removing and then appending this item changes its
+    // position in the ListView, which is what caused the visible down/up jump
+    // before the server reconciliation restored the original order.
+    final nextItems = List<CartSummaryItemModel>.from(summary.items);
+    final itemIndex = nextItems.indexWhere(
+      (candidate) => candidate.cartItemId == item.cartItemId,
+    );
+    if (itemIndex < 0) return;
+    if (quantity == 0) {
+      nextItems.removeAt(itemIndex);
+    } else {
+      nextItems[itemIndex] = item.copyWithQuantity(quantity);
+    }
+
+    final prices = summary.summary;
+    final nextPriceSummary = prices == null
+        ? null
+        : _optimisticPriceSummary(prices, summary.items, nextItems);
     setState(() {
-      _isUpdatingCart = true;
+      _summary = CartSummaryModel(
+        items: nextItems,
+        summary: nextPriceSummary,
+        deliveryAddress: summary.deliveryAddress,
+        message: summary.message,
+        emptyLogoUrl: summary.emptyLogoUrl,
+      );
     });
 
+    final cart = context.read<CartProvider>();
+    for (final localItem in cart.items) {
+      if (localItem.cartItemId == item.cartItemId) {
+        _pendingOriginalCartItems.putIfAbsent(item.cartItemId, () => localItem);
+        break;
+      }
+    }
+    cart.setQuantityForCartItem(
+          item.cartItemId,
+          quantity,
+        );
+  }
+
+  Future<void> _commitQuantity(
+    CartSummaryItemModel item,
+    int quantity,
+    int revision,
+  ) async {
+    final token = await _authTokenStorage.readSanctumToken();
+    if (token == null || token.isEmpty) {
+      _restoreConfirmedSummary(
+          revision, item.cartItemId, 'Please login to update your cart.');
+      return;
+    }
     try {
-      if (quantity <= 0) {
+      if (quantity == 0) {
         await _cartApiService.deleteItem(
           sanctumToken: token,
           cartItemId: item.cartItemId,
@@ -133,65 +226,79 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
           quantity: quantity,
         );
       }
-
-      if (quantity <= 0) {
-        context.read<CartProvider>().removeByIdentity(
-              productId: item.productId,
-              variantId: item.variantId,
-              variantType: item.variantType,
-              size: item.variantLabel.isNotEmpty ? item.variantLabel : item.size,
-            );
-      }
-
-      await _loadSummary();
-      if (mounted) {
-        await context.read<CartProvider>().syncFromServer(
-              sanctumToken: token,
-            );
-      }
+      if ((_quantityRevisions[item.cartItemId] ?? 0) != revision) return;
+      final fresh = await _cartApiService.fetchSummary(
+        sanctumToken: token,
+        addressBookId: _address.id,
+      );
+      if (!mounted || (_quantityRevisions[item.cartItemId] ?? 0) != revision)
+        return;
+      setState(() {
+        final reconciled = _mergeSummaryPreservingItemOrder(fresh);
+        _summary = reconciled;
+        _lastConfirmedSummary = reconciled;
+        _emptyStateLogoUrl = fresh.emptyLogoUrl;
+      });
+      _pendingOriginalCartItems.remove(item.cartItemId);
+      await context.read<CartProvider>().syncFromServer(sanctumToken: token);
     } on DioException catch (exception) {
-      if (!mounted) return;
       final message = exception.response?.data is Map
           ? exception.response?.data['message']?.toString()
           : null;
-      final statusCode = exception.response?.statusCode;
-      final isMissingCartItem = statusCode == 404 ||
-          (message?.toLowerCase().contains('no query results') == true);
-
-      if (isMissingCartItem) {
-        if (quantity <= 0) {
-          context.read<CartProvider>().removeByIdentity(
-                productId: item.productId,
-                variantId: item.variantId,
-                variantType: item.variantType,
-                size: item.variantLabel.isNotEmpty ? item.variantLabel : item.size,
-              );
-        }
-        await _loadSummary();
-        if (mounted) {
-          await context.read<CartProvider>().syncFromServer(
-                sanctumToken: token,
-              );
-        }
-        return;
-      }
-      _showMessage(
-        statusCode == 401 || statusCode == 403
-            ? 'Session expired. Please login again.'
-            : message ?? 'Could not update cart.',
+      _restoreConfirmedSummary(
+        revision,
+        item.cartItemId,
+        message ?? 'Could not update cart. Please try again.',
       );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isUpdatingCart = false;
-        });
-      }
+    } catch (_) {
+      _restoreConfirmedSummary(
+        revision,
+        item.cartItemId,
+        'Could not update cart. Please try again.',
+      );
     }
+  }
+
+  void _restoreConfirmedSummary(int revision, int itemId, String message) {
+    if (!mounted || (_quantityRevisions[itemId] ?? 0) != revision) return;
+    final confirmed = _lastConfirmedSummary;
+    if (confirmed != null) setState(() => _summary = confirmed);
+    final originalItem = _pendingOriginalCartItems.remove(itemId);
+    if (originalItem != null) {
+      context.read<CartProvider>().restoreItem(originalItem);
+    }
+    _showMessage(message);
+  }
+
+  CartSummaryModel _mergeSummaryPreservingItemOrder(CartSummaryModel fresh) {
+    final current = _summary;
+    if (current == null) return fresh;
+
+    final freshById = <int, CartSummaryItemModel>{
+      for (final item in fresh.items) item.cartItemId: item,
+    };
+    final orderedItems = <CartSummaryItemModel>[
+      for (final currentItem in current.items)
+        if (freshById.remove(currentItem.cartItemId) case final freshItem?)
+          freshItem,
+      ...freshById.values,
+    ];
+    return CartSummaryModel(
+      items: orderedItems,
+      summary: fresh.summary,
+      deliveryAddress: fresh.deliveryAddress,
+      message: fresh.message,
+      emptyLogoUrl: fresh.emptyLogoUrl,
+    );
   }
 
   Future<void> _continueToPayment() async {
     final summary = _summary;
-    if (summary == null || summary.items.isEmpty || !summary.hasCharges) {
+    if (_isLoading ||
+        _errorMessage != null ||
+        summary == null ||
+        summary.items.isEmpty ||
+        !summary.canDeliver) {
       return;
     }
 
@@ -205,6 +312,7 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
   }
 
   Future<void> _changeAddress() async {
+    if (_isLoading) return;
     final result = await Navigator.of(context).pushNamed(
       '/cart',
       arguments: CartScreenArguments(
@@ -228,14 +336,9 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
     }
 
     try {
-      final updatedAddress = await _addressApiService.changeCartAddress(
-        sanctumToken: token,
-        addressId: addressId,
-      );
-
       if (!mounted) return;
       setState(() {
-        _address = _preserveAddressFlags(updatedAddress, result);
+        _address = result;
       });
       await _loadSummary();
     } on DioException catch (exception) {
@@ -286,6 +389,7 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final sharedCartItemCount = context.watch<CartProvider>().totalItems;
     final summary = _summary;
     final cartItems = summary?.items ?? const <CartSummaryItemModel>[];
     final priceSummary = summary?.summary;
@@ -312,7 +416,7 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
               savings: savings,
               formatCurrency: _formatCurrency,
               onContinue: _continueToPayment,
-              isDisabled: hasOutOfStockItems,
+              isDisabled: hasOutOfStockItems || !summary!.canDeliver,
             )
           : null,
       body: RefreshIndicator(
@@ -343,11 +447,17 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
                 ),
               )
             else ...[
+              if (!summary!.canDeliver)
+                DeliveryAreaNotice(
+                  summary: priceSummary,
+                  onChangeAddress: _changeAddress,
+                ),
               _CartItemsList(
-                summary: summary!,
-                isUpdating: _isUpdatingCart,
+                summary: summary,
+                totalUnitCount: sharedCartItemCount,
                 onIncrement: (item) => _updateQuantity(item, item.quantity + 1),
                 onDecrement: (item) => _updateQuantity(item, item.quantity - 1),
+                onRemove: (item) => _updateQuantity(item, 0),
               ),
               if (summary.message != null &&
                   summary.message!.trim().isNotEmpty &&
@@ -360,7 +470,6 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
                     onAction: _changeAddress,
                   ),
                 ),
-              const ApplyCouponOnCartCard(),
               if (priceSummary != null)
                 CartPriceDetailWidget(
                   summary: priceSummary,
@@ -495,7 +604,7 @@ class _CartReviewFooter extends StatelessWidget {
                 ),
               ),
               child: Text(
-                isDisabled ? 'Out of stock' : 'Continue',
+                'Continue',
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
@@ -559,68 +668,97 @@ class _SelectedAddressSummary extends StatelessWidget {
   }
 }
 
-class _CartItemsList extends StatelessWidget {
+class _CartItemsList extends StatefulWidget {
   const _CartItemsList({
     required this.summary,
-    required this.isUpdating,
+    required this.totalUnitCount,
     required this.onIncrement,
     required this.onDecrement,
+    required this.onRemove,
   });
 
   final CartSummaryModel summary;
-  final bool isUpdating;
+  final int totalUnitCount;
   final ValueChanged<CartSummaryItemModel> onIncrement;
   final ValueChanged<CartSummaryItemModel> onDecrement;
+  final ValueChanged<CartSummaryItemModel> onRemove;
+
+  @override
+  State<_CartItemsList> createState() => _CartItemsListState();
+}
+
+class _CartItemsListState extends State<_CartItemsList> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: Container(
       margin: const EdgeInsets.symmetric(vertical: 10),
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Your Items',
-                style: TextStyle(
+              Text(
+            'Your Items (${widget.totalUnitCount} ${widget.totalUnitCount == 1 ? 'item' : 'items'})',
+                style: const TextStyle(
                   color: Colors.black,
                   fontWeight: FontWeight.bold,
                   fontSize: 18,
                 ),
-              ),
-              const SizedBox(height: 8),
-              ListView.builder(
-                itemCount: summary.items.length,
-                physics: const NeverScrollableScrollPhysics(),
-                shrinkWrap: true,
-                itemBuilder: (BuildContext context, int index) {
-                  final item = summary.items[index];
-                  return CartProductCard(
-                    summaryItem: item,
-                    onIncrement: () => onIncrement(item),
-                    onDecrement: () => onDecrement(item),
-                  );
-                },
-              ),
-            ],
           ),
-          if (isUpdating)
-            const Positioned.fill(
-              child: ColoredBox(
-                color: Color(0x55FFFFFF),
-                child: Center(child: AppInlineLoader(size: 28)),
-              ),
-            ),
+          const SizedBox(height: 8),
+          ListView.builder(
+            itemCount: widget.summary.items.length,
+            physics: const NeverScrollableScrollPhysics(),
+            shrinkWrap: true,
+            itemBuilder: (BuildContext context, int index) {
+                  final item = widget.summary.items[index];
+                  return CartProductCard(
+                    key: ValueKey('cart-item-${item.cartItemId}'),
+                    summaryItem: item,
+                    onIncrement: () => widget.onIncrement(item),
+                    onDecrement: () => widget.onDecrement(item),
+                    onRemove: () => widget.onRemove(item),
+              );
+            },
+          ),
         ],
+      ),
       ),
     );
   }
+}
+
+CartPriceSummaryModel _optimisticPriceSummary(
+  CartPriceSummaryModel current,
+  List<CartSummaryItemModel> previousItems,
+  List<CartSummaryItemModel> nextItems,
+) {
+  double selling(List<CartSummaryItemModel> items) =>
+      items.fold(0, (total, item) => total + item.totalSellingPrice);
+  double mrp(List<CartSummaryItemModel> items) =>
+      items.fold(0, (total, item) => total + item.totalMrp);
+
+  final oldSelling = selling(previousItems);
+  final newSelling = selling(nextItems);
+  final nextMrp = mrp(nextItems);
+  final delta = newSelling - oldSelling;
+  final nextSubtotal = current.subtotal + delta;
+  final nextTotalSelling = current.totalSellingPrice + delta;
+  return current.copyWithTotals(
+    subtotal: nextSubtotal,
+    totalMrp: nextMrp,
+    totalSellingPrice: nextTotalSelling,
+    discount: nextMrp > nextTotalSelling ? nextMrp - nextTotalSelling : 0,
+    grandTotal: current.grandTotal + delta,
+  );
 }
 
 class _MessageCard extends StatelessWidget {

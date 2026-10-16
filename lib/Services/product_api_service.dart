@@ -3,6 +3,7 @@ import 'package:yi_app/Models/brand_filter_model.dart';
 import 'package:yi_app/Models/product_detail_model.dart';
 import 'package:yi_app/Models/product_list_item_model.dart';
 import 'package:yi_app/Services/auth_api_service.dart';
+import 'package:yi_app/Services/product_cache_service.dart';
 
 class ProductApiService {
   ProductApiService({Dio? dio}) : _dio = dio ?? Dio();
@@ -14,16 +15,18 @@ class ProductApiService {
     String? sortBy,
     int? brandId,
   }) async {
-    final response = await _dio.get(
-      '${AuthApiService.apiBaseUrl}/subcategories/$subCategoryId/products',
-      queryParameters: {
-        if (sortBy != null && sortBy.isNotEmpty) 'sort_by': sortBy,
-        if (brandId != null && brandId > 0) 'brand_id': brandId,
-      },
-      options: _jsonOptions(),
+    final responseData = await ProductCacheService.instance.getOrFetch(
+      'subcategory:$subCategoryId:sort:${sortBy ?? ''}:brand:${brandId ?? ''}',
+      maxAge: const Duration(minutes: 10),
+      fetch: () async => (await _dio.get(
+        '${AuthApiService.apiBaseUrl}/subcategories/$subCategoryId/products',
+        queryParameters: {
+          if (sortBy != null && sortBy.isNotEmpty) 'sort_by': sortBy,
+          if (brandId != null && brandId > 0) 'brand_id': brandId,
+        },
+        options: _jsonOptions(),
+      )).data,
     );
-
-    final responseData = response.data;
     final productsData = responseData is Map ? responseData['data'] : null;
 
     if (productsData is! List) {
@@ -40,12 +43,14 @@ class ProductApiService {
   Future<List<BrandFilterModel>> fetchBrandsBySubCategory(
     int subCategoryId,
   ) async {
-    final response = await _dio.get(
-      '${AuthApiService.apiBaseUrl}/subcategories/$subCategoryId/brands',
-      options: _jsonOptions(),
+    final responseData = await ProductCacheService.instance.getOrFetch(
+      'brands:$subCategoryId',
+      maxAge: const Duration(hours: 1),
+      fetch: () async => (await _dio.get(
+        '${AuthApiService.apiBaseUrl}/subcategories/$subCategoryId/brands',
+        options: _jsonOptions(),
+      )).data,
     );
-
-    final responseData = response.data;
     final brandsData = responseData is Map ? responseData['data'] : null;
 
     if (brandsData is! List) {
@@ -62,32 +67,41 @@ class ProductApiService {
   }
 
   Future<List<ProductListItemModel>> searchProducts(String search) async {
-    final response = await _dio.get(
-      '${AuthApiService.apiBaseUrl}/search_products',
-      queryParameters: {'search': search},
-      options: _jsonOptions(),
+    final normalizedSearch = search.trim().toLowerCase();
+    final responseData = await ProductCacheService.instance.getOrFetch(
+      'search:$normalizedSearch',
+      maxAge: const Duration(minutes: 5),
+      fetch: () async => (await _dio.get(
+        '${AuthApiService.apiBaseUrl}/search_products',
+        queryParameters: {'search': search},
+        options: _jsonOptions(),
+      )).data,
     );
-
-    return _readProducts(response.data);
+    return _readProducts(responseData);
   }
 
   Future<List<ProductListItemModel>> sortProducts(String sortBy) async {
-    final response = await _dio.get(
-      '${AuthApiService.apiBaseUrl}/products-sort',
-      queryParameters: {'sort_by': sortBy},
-      options: _jsonOptions(),
+    final responseData = await ProductCacheService.instance.getOrFetch(
+      'all-products-sort:$sortBy',
+      maxAge: const Duration(minutes: 10),
+      fetch: () async => (await _dio.get(
+        '${AuthApiService.apiBaseUrl}/products-sort',
+        queryParameters: {'sort_by': sortBy},
+        options: _jsonOptions(),
+      )).data,
     );
-
-    return _readProducts(response.data);
+    return _readProducts(responseData);
   }
 
   Future<ProductDetailModel> fetchProductDetail(int productId) async {
-    final response = await _dio.get(
-      '${AuthApiService.apiBaseUrl}/products/$productId',
-      options: _jsonOptions(),
+    final responseData = await ProductCacheService.instance.getOrFetch(
+      'detail:$productId',
+      maxAge: const Duration(minutes: 15),
+      fetch: () async => (await _dio.get(
+        '${AuthApiService.apiBaseUrl}/products/$productId',
+        options: _jsonOptions(),
+      )).data,
     );
-
-    final responseData = response.data;
     final productData = responseData is Map ? responseData['data'] : null;
 
     if (productData is Map) {
