@@ -1,0 +1,66 @@
+diff a/lib/Screens/product_detail_screen.dart b/lib/Screens/product_detail_screen.dart	(rejected hunks)
+@@ -43,6 +43,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
+   bool _isAddingToCart = false;
+   bool _isWishlisted = false;
+   int? _wishlistId;
++  int _detailRequestGeneration = 0;
+@@ -141,15 +142,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
+     return currentUserName.isNotEmpty && currentUserName == reviewName;
+   }
+ 
+-  Future<void> _reloadProductDetail() async {
++  Future<void> _reloadProductDetail({bool forceRefresh = false}) async {
+     setState(() {
+-      _productDetailFuture = _fetchProductDetail();
++      _productDetailFuture = _fetchProductDetail(forceRefresh: forceRefresh);
+     });
+   }
+ 
+-  Future<ProductDetailModel> _fetchProductDetail() async {
++  Future<ProductDetailModel> _fetchProductDetail({bool forceRefresh = false}) async {
++    final requestGeneration = ++_detailRequestGeneration;
+     final detail = await _productApiService.fetchProductDetail(
+       arguments.productId,
++      forceRefresh: forceRefresh,
+     );
+ 
+-    if (mounted) {
++    if (mounted && requestGeneration == _detailRequestGeneration) {
+@@ -394,11 +397,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
+         review: result.review,
+       );
+ 
++      await _productApiService.invalidateProductDetail(arguments.productId);
+       if (!mounted) return;
+       ScaffoldMessenger.of(context).showSnackBar(
+         const SnackBar(content: Text('Review updated successfully')),
+       );
+-      await _reloadProductDetail();
++      await _reloadProductDetail(forceRefresh: true);
+@@ -457,11 +461,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
+         reviewId: review.id,
+       );
+ 
++      await _productApiService.invalidateProductDetail(arguments.productId);
+       if (!mounted) return;
+       ScaffoldMessenger.of(context).showSnackBar(
+         const SnackBar(content: Text('Review deleted successfully')),
+       );
+-      await _reloadProductDetail();
++      await _reloadProductDetail(forceRefresh: true);
+@@ -1244,9 +1254,19 @@ class _ProductDetailBody extends StatelessWidget {
+ }
+ 
+ class _ReviewsSection extends StatefulWidget {
+-  const _ReviewsSection({required this.reviews});
++  const _ReviewsSection({
++    required this.reviews,
++    required this.isMyReview,
++    required this.onEditReview,
++    required this.onDeleteReview,
++  });
+ 
+   final List<ProductReviewModel> reviews;
++  final bool Function(ProductReviewModel review) isMyReview;
++  final Future<void> Function(ProductReviewModel review) onEditReview;
++  final Future<void> Function(ProductReviewModel review) onDeleteReview;

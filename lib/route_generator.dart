@@ -15,6 +15,7 @@ import 'package:yi_app/Screens/coupons_screeen.dart';
 import 'package:yi_app/Screens/error_screen.dart';
 import 'package:yi_app/Screens/home_screen.dart';
 import 'package:yi_app/Screens/help_support_screen.dart';
+import 'package:yi_app/Screens/grocery_products_screen.dart';
 import 'package:yi_app/Screens/order_confirmation_screen.dart';
 import 'package:yi_app/Screens/order_summary_screen.dart';
 import 'package:yi_app/Screens/order_tracking_screen.dart';
@@ -73,6 +74,11 @@ class AppRouter {
       case '/categories':
         return ScalePageRoute(
           builder: (_) => const AllCategoriesScreen(),
+          animationDirection: AnimationDirection.rightToLeft,
+        );
+      case '/groceries':
+        return ScalePageRoute(
+          builder: (_) => const GroceryProductsScreen(),
           animationDirection: AnimationDirection.rightToLeft,
         );
       case '/products':

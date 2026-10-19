@@ -17,6 +17,7 @@ import 'package:yi_app/product_image_constants.dart';
 import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 import 'package:yi_app/UI/Widgets/Atoms/card_product.dart';
 import 'package:yi_app/UI/Widgets/Atoms/cached_product_image.dart';
+import 'package:yi_app/UI/Widgets/Atoms/scroll_to_top_button.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({
@@ -43,6 +44,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   bool _isAddingToCart = false;
   bool _isWishlisted = false;
   int? _wishlistId;
+  List<ProductReviewModel> _reviews = const [];
+  double _averageRating = 0;
+  int _ratingCount = 0;
+  final Set<int> _pendingReviewIds = <int>{};
+  final ScrollController _scrollController = ScrollController();
 
   ProductDetailArguments get arguments => widget.arguments;
   String get _currentProductName =>
@@ -91,6 +97,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   @override
   void dispose() {
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -155,6 +162,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     if (mounted) {
       setState(() {
         _productDetail = detail;
+        _reviews = detail.reviews;
+        _averageRating = detail.averageRating;
+        _ratingCount = detail.ratingCount;
         final variants = detail.variants;
         final requestedVariantKey = _requestedVariantKey;
         if (requestedVariantKey != null &&
@@ -390,6 +400,24 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return;
     }
 
+    final reviewIndex = _reviews.indexWhere((item) => item.id == review.id);
+    if (reviewIndex < 0 || _pendingReviewIds.contains(review.id)) return;
+    final updatedReview = review.copyWith(
+      rating: result.rating.toDouble(),
+      review: result.review,
+    );
+    final previousAverage = _averageRating;
+    setState(() {
+      _reviews = List<ProductReviewModel>.from(_reviews)
+        ..[reviewIndex] = updatedReview;
+      if (_ratingCount > 0) {
+        _averageRating =
+            ((_averageRating * _ratingCount) - review.rating + result.rating) /
+                _ratingCount;
+      }
+      _pendingReviewIds.add(review.id);
+    });
+
     try {
       await _productApiService.updateProductReview(
         sanctumToken: sanctumToken,
@@ -397,14 +425,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         rating: result.rating,
         review: result.review,
       );
+      await _productApiService.invalidateProductDetail(arguments.productId);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Review updated successfully')),
       );
-      await _reloadProductDetail();
     } on DioException catch (exception) {
       if (!mounted) return;
+      setState(() {
+        _reviews = List<ProductReviewModel>.from(_reviews)
+          ..[reviewIndex] = review;
+        _averageRating = previousAverage;
+      });
       final responseData = exception.response?.data;
       final message =
           responseData is Map ? responseData['message']?.toString() : null;
@@ -413,9 +446,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       );
     } catch (exception) {
       if (!mounted) return;
+      setState(() {
+        _reviews = List<ProductReviewModel>.from(_reviews)
+          ..[reviewIndex] = review;
+        _averageRating = previousAverage;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(exception.toString())),
       );
+    } finally {
+      if (mounted) setState(() => _pendingReviewIds.remove(review.id));
     }
   }
 
@@ -455,19 +495,39 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return;
     }
 
+    final reviewIndex = _reviews.indexWhere((item) => item.id == review.id);
+    if (reviewIndex < 0 || _pendingReviewIds.contains(review.id)) return;
+    final previousReviews = _reviews;
+    final previousAverage = _averageRating;
+    final previousCount = _ratingCount;
+    setState(() {
+      _reviews = List<ProductReviewModel>.from(_reviews)..removeAt(reviewIndex);
+      _ratingCount = previousCount > 0 ? previousCount - 1 : 0;
+      _averageRating = _ratingCount == 0
+          ? 0
+          : ((previousAverage * previousCount) - review.rating) /
+              _ratingCount.toDouble();
+      _pendingReviewIds.add(review.id);
+    });
+
     try {
       await _productApiService.deleteProductReview(
         sanctumToken: sanctumToken,
         reviewId: review.id,
       );
+      await _productApiService.invalidateProductDetail(arguments.productId);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Review deleted successfully')),
       );
-      await _reloadProductDetail();
     } on DioException catch (exception) {
       if (!mounted) return;
+      setState(() {
+        _reviews = previousReviews;
+        _averageRating = previousAverage;
+        _ratingCount = previousCount;
+      });
       final responseData = exception.response?.data;
       final message =
           responseData is Map ? responseData['message']?.toString() : null;
@@ -476,9 +536,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       );
     } catch (exception) {
       if (!mounted) return;
+      setState(() {
+        _reviews = previousReviews;
+        _averageRating = previousAverage;
+        _ratingCount = previousCount;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(exception.toString())),
       );
+    } finally {
+      if (mounted) setState(() => _pendingReviewIds.remove(review.id));
     }
   }
 
@@ -689,16 +756,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         return false;
       }
 
-      await _cartApiService.addItem(
-        sanctumToken: sanctumToken,
-        productId: arguments.productId,
-        fashionVariantId:
-            selectedVariant?.type == ProductDetailVariantType.fashion
-                ? selectedVariant?.id
-                : null,
-        otherVariantId: selectedVariant?.type == ProductDetailVariantType.other
-            ? selectedVariant?.id
-            : null,
+      await context.read<CartProvider>().enqueueServerMutation(
+        () => _cartApiService.addItem(
+          sanctumToken: sanctumToken,
+          productId: arguments.productId,
+          fashionVariantId:
+              selectedVariant?.type == ProductDetailVariantType.fashion
+                  ? selectedVariant?.id
+                  : null,
+          otherVariantId: selectedVariant?.type == ProductDetailVariantType.other
+              ? selectedVariant?.id
+              : null,
+        ),
       );
 
       return true;
@@ -817,9 +886,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           );
         },
       ),
-      body: FutureBuilder<ProductDetailModel>(
-        future: _productDetailFuture,
-        builder: (context, snapshot) {
+      body: Stack(
+        children: [
+          FutureBuilder<ProductDetailModel>(
+            future: _productDetailFuture,
+            builder: (context, snapshot) {
           final detail = snapshot.data ?? _productDetail;
           final isLoading = snapshot.connectionState == ConnectionState.waiting;
 
@@ -847,6 +918,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           }
 
           return _ProductDetailBody(
+            scrollController: _scrollController,
             detail: detail,
             fallbackName: arguments.productName,
             fallbackPrice: arguments.price,
@@ -878,8 +950,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             isMyReview: _isMyReview,
             onEditReview: _editReview,
             onDeleteReview: _deleteReview,
+            reviews: _reviews,
+            averageRating: _averageRating,
+            ratingCount: _ratingCount,
+            pendingReviewIds: _pendingReviewIds,
           );
-        },
+            },
+          ),
+          ScrollToTopButton(
+            controller: _scrollController,
+            bottomOffset: 12,
+          ),
+        ],
       ),
     );
   }
@@ -887,6 +969,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
 class _ProductDetailBody extends StatelessWidget {
   const _ProductDetailBody({
+    required this.scrollController,
     required this.detail,
     required this.fallbackName,
     required this.fallbackPrice,
@@ -910,9 +993,14 @@ class _ProductDetailBody extends StatelessWidget {
     required this.isMyReview,
     required this.onEditReview,
     required this.onDeleteReview,
+    required this.reviews,
+    required this.averageRating,
+    required this.ratingCount,
+    required this.pendingReviewIds,
   });
 
   final ProductDetailModel? detail;
+  final ScrollController scrollController;
   final String? fallbackName;
   final String? fallbackPrice;
   final String? fallbackImageUrl;
@@ -935,6 +1023,10 @@ class _ProductDetailBody extends StatelessWidget {
   final bool Function(ProductReviewModel review) isMyReview;
   final Future<void> Function(ProductReviewModel review) onEditReview;
   final Future<void> Function(ProductReviewModel review) onDeleteReview;
+  final List<ProductReviewModel> reviews;
+  final double averageRating;
+  final int ratingCount;
+  final Set<int> pendingReviewIds;
 
   @override
   Widget build(BuildContext context) {
@@ -959,9 +1051,6 @@ class _ProductDetailBody extends StatelessWidget {
     );
     final manufactureDate = detail?.manufactureDate ?? '';
     final expiryDate = detail?.expiryDate ?? '';
-    final averageRating = detail?.averageRating ?? 0;
-    final ratingCount = detail?.ratingCount ?? 0;
-    final reviews = detail?.reviews ?? const <ProductReviewModel>[];
     final hasMultipleVariants =
         fashionVariants.length + otherVariants.length > 1;
     final stock = hasMultipleVariants && explicitSelectedVariant == null
@@ -969,6 +1058,7 @@ class _ProductDetailBody extends StatelessWidget {
         : displayVariant?.stock ?? detail?.stock ?? fallbackStock;
 
     return ListView(
+      controller: scrollController,
       physics: const BouncingScrollPhysics(),
       children: [
         Container(
@@ -1227,7 +1317,13 @@ class _ProductDetailBody extends StatelessWidget {
               ),
               if (reviews.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                _ReviewsSection(reviews: reviews),
+                _ReviewsSection(
+                  reviews: reviews,
+                  isMyReview: isMyReview,
+                  onEditReview: onEditReview,
+                  onDeleteReview: onDeleteReview,
+                  pendingReviewIds: pendingReviewIds,
+                ),
               ],
               if (similarProducts.isNotEmpty) ...[
                 const SizedBox(height: 20),
@@ -1242,9 +1338,19 @@ class _ProductDetailBody extends StatelessWidget {
 }
 
 class _ReviewsSection extends StatefulWidget {
-  const _ReviewsSection({required this.reviews});
+  const _ReviewsSection({
+    required this.reviews,
+    required this.isMyReview,
+    required this.onEditReview,
+    required this.onDeleteReview,
+    required this.pendingReviewIds,
+  });
 
   final List<ProductReviewModel> reviews;
+  final bool Function(ProductReviewModel review) isMyReview;
+  final Future<void> Function(ProductReviewModel review) onEditReview;
+  final Future<void> Function(ProductReviewModel review) onDeleteReview;
+  final Set<int> pendingReviewIds;
 
   @override
   State<_ReviewsSection> createState() => _ReviewsSectionState();
@@ -1282,9 +1388,10 @@ class _ReviewsSectionState extends State<_ReviewsSection> {
             final review = visibleReviews[index];
             return _ReviewCard(
               review: review,
-              canEdit: false,
-              onEdit: () {},
-              onDelete: () {},
+              canEdit: widget.isMyReview(review),
+              isPending: widget.pendingReviewIds.contains(review.id),
+              onEdit: () => widget.onEditReview(review),
+              onDelete: () => widget.onDeleteReview(review),
             );
           },
         ),
@@ -2023,12 +2130,14 @@ class _ReviewCard extends StatelessWidget {
   const _ReviewCard({
     required this.review,
     required this.canEdit,
+    required this.isPending,
     required this.onEdit,
     required this.onDelete,
   });
 
   final ProductReviewModel review;
   final bool canEdit;
+  final bool isPending;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -2068,7 +2177,16 @@ class _ReviewCard extends StatelessWidget {
                     review.rating.toStringAsFixed(1),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  if (canEdit) ...[
+                  if (isPending)
+                    const Padding(
+                      padding: EdgeInsets.only(left: 8),
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  else if (canEdit) ...[
                     const SizedBox(width: 4),
                     PopupMenuButton<String>(
                       padding: EdgeInsets.zero,

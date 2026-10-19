@@ -14,6 +14,7 @@ import '../UI/Widgets/Organisms/home_screen_search_bar.dart';
 import '../UI/Widgets/Organisms/home_screen_carousel.dart';
 import '../UI/Widgets/Organisms/home_screen_floating_action_button_widget.dart';
 import '../UI/Widgets/Organisms/home_screen_sections.dart';
+import '../UI/Widgets/Atoms/scroll_to_top_button.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -27,6 +28,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   int _refreshVersion = 0;
   final _frontPageProductApiService = FrontPageProductApiService();
   final _authTokenStorage = AuthTokenStorage();
+  final ScrollController _scrollController = ScrollController();
   bool _isRouteSubscribed = false;
 
   @override
@@ -54,6 +56,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     if (_isRouteSubscribed) {
       routeObserver.unsubscribe(this);
     }
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -168,17 +171,20 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           ],
         ),
         primary: true,
-        body: RefreshIndicator(
-          onRefresh: _refreshHome,
-          color: Colors.black,
-          backgroundColor: Colors.white,
-          strokeWidth: 2.4,
-          displacement: 44,
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
-            slivers: [
+        body: Stack(
+          children: [
+            RefreshIndicator(
+              onRefresh: _refreshHome,
+              color: Colors.black,
+              backgroundColor: Colors.white,
+              strokeWidth: 2.4,
+              displacement: 44,
+              child: CustomScrollView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                slivers: [
               const HomeScreenAppBar(),
               const HomeScreenSearchBar(),
               HomeScreenCarousel(
@@ -196,7 +202,13 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
               CatgorywithProducts(
                 key: ValueKey('groceries-$_refreshVersion'),
                 title: 'Groceries',
-                fetchProducts: _frontPageProductApiService.fetchGroceryProducts,
+                maxProducts: 8,
+                fetchProducts: () => _frontPageProductApiService
+                    // Request one extra item as a look-ahead for APIs that
+                    // return `data` without Laravel's `meta.total`.
+                    .fetchGroceryProductsPage(perPage: 9),
+                onViewAll: () =>
+                    Navigator.of(context).pushNamed('/groceries'),
               ),
               HomeScreenSections(
                 key: ValueKey('sections-$_refreshVersion'),
@@ -209,8 +221,11 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                   height: MediaQuery.paddingOf(context).bottom + 24,
                 ),
               ),
-            ],
-          ),
+                ],
+              ),
+            ),
+            ScrollToTopButton(controller: _scrollController),
+          ],
         ),
       ),
     );

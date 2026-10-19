@@ -1470,6 +1470,7 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
         rating: rating,
         review: review,
       );
+      await _productApiService.invalidateProductDetail(widget.productId);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1518,6 +1519,7 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
         rating: result.rating,
         review: result.review,
       );
+      await _productApiService.invalidateProductDetail(widget.productId);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1581,6 +1583,7 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
         sanctumToken: sanctumToken,
         reviewId: review.id,
       );
+      await _productApiService.invalidateProductDetail(widget.productId);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

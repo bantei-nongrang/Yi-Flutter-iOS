@@ -597,6 +597,20 @@ class ProductReviewModel {
   final String review;
   final String createdAt;
 
+  ProductReviewModel copyWith({
+    double? rating,
+    String? review,
+  }) {
+    return ProductReviewModel(
+      id: id,
+      userId: userId,
+      customerName: customerName,
+      rating: rating ?? this.rating,
+      review: review ?? this.review,
+      createdAt: createdAt,
+    );
+  }
+
   factory ProductReviewModel.fromJson(Map<dynamic, dynamic> json) {
     return ProductReviewModel(
       id: _readInt(json, const ['id']),

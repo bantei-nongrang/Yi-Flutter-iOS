@@ -12,11 +12,13 @@ import 'package:yi_app/Providers/cart_provider.dart';
 import 'package:yi_app/Services/address_api_service.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/cart_api_service.dart';
+import 'package:yi_app/Services/wishlist_api_service.dart';
 import 'package:yi_app/app_colors.dart';
 
 import '../UI/Widgets/Atoms/card_cancellation_policy.dart';
 import '../UI/Widgets/Atoms/app_loading.dart';
 import '../UI/Widgets/Atoms/card_product_cart_screen.dart';
+import '../UI/Widgets/Atoms/scroll_to_top_button.dart';
 import '../UI/Widgets/Organisms/card_cart_prices_detail.dart';
 
 class CartReviewScreen extends StatefulWidget {
@@ -31,20 +33,37 @@ class CartReviewScreen extends StatefulWidget {
   State<CartReviewScreen> createState() => _CartReviewScreenState();
 }
 
+class _PendingQuantityUpdate {
+  const _PendingQuantityUpdate({
+    required this.item,
+    required this.quantity,
+    required this.revision,
+  });
+
+  final CartSummaryItemModel item;
+  final int quantity;
+  final int revision;
+}
+
 class _CartReviewScreenState extends State<CartReviewScreen> {
   final AuthTokenStorage _authTokenStorage = AuthTokenStorage();
   final AddressApiService _addressApiService = AddressApiService();
   final CartApiService _cartApiService = CartApiService();
+  final WishlistApiService _wishlistApiService = WishlistApiService();
 
   bool _isLoading = true;
   final Map<int, Timer> _quantityDebounces = <int, Timer>{};
+  final Map<int, _PendingQuantityUpdate> _pendingQuantityUpdates =
+      <int, _PendingQuantityUpdate>{};
   final Map<int, int> _quantityRevisions = <int, int>{};
   final Map<int, CartItem> _pendingOriginalCartItems = <int, CartItem>{};
+  final Set<int> _itemsMovingToWishlist = <int>{};
   CartSummaryModel? _lastConfirmedSummary;
   String? _errorMessage;
   String? _emptyStateLogoUrl;
   CartSummaryModel? _summary;
   late UserAddress _address;
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
@@ -58,10 +77,13 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
     for (final timer in _quantityDebounces.values) {
       timer.cancel();
     }
+    _pendingQuantityUpdates.clear();
+    _scrollController.dispose();
     super.dispose();
   }
 
   Future<void> _loadSummary() async {
+    final cart = context.read<CartProvider>();
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -69,6 +91,10 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
     });
 
     try {
+      // Home/category changes are optimistic but their Laravel request may be
+      // queued. Do not render an older server snapshot while that work exists.
+      await cart.waitForServerMutations();
+      final cartStateVersion = cart.stateVersion;
       final token = await _authTokenStorage.readSanctumToken();
       if (token == null || token.isEmpty) {
         throw StateError('Please login to view cart.');
@@ -105,6 +131,10 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
           _address = _preserveAddressFlags(deliveryAddress, _address);
         }
       });
+      cart.applyConfirmedServerItems(
+            summary.items,
+            expectedVersion: cartStateVersion,
+          );
     } on DioException catch (exception) {
       if (!mounted) return;
       final message = exception.response?.data is Map
@@ -145,17 +175,76 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
   void _updateQuantity(CartSummaryItemModel item, int quantity) {
     final currentSummary = _summary;
     if (currentSummary == null) return;
-    final safeQuantity = quantity.clamp(0, item.stock ?? quantity) as int;
-    if (safeQuantity == item.quantity) return;
+    // A fast second tap can arrive before its ListView callback is rebuilt.
+    // Always calculate from the current summary, not that stale callback item.
+    CartSummaryItemModel? currentItem;
+    for (final candidate in currentSummary.items) {
+      if (candidate.cartItemId == item.cartItemId) {
+        currentItem = candidate;
+        break;
+      }
+    }
+    final resolvedItem = currentItem;
+    if (resolvedItem == null) return;
+    final delta = quantity - item.quantity;
+    final requestedQuantity = resolvedItem.quantity + delta;
+    final safeQuantity = requestedQuantity.clamp(
+      0,
+      resolvedItem.stock ?? requestedQuantity,
+    ) as int;
+    if (safeQuantity == resolvedItem.quantity) return;
 
-    _applyOptimisticQuantity(item, safeQuantity);
+    _applyOptimisticQuantity(resolvedItem, safeQuantity);
     final revision = (_quantityRevisions[item.cartItemId] ?? 0) + 1;
     _quantityRevisions[item.cartItemId] = revision;
     _quantityDebounces.remove(item.cartItemId)?.cancel();
+    _pendingQuantityUpdates[item.cartItemId] = _PendingQuantityUpdate(
+      item: resolvedItem,
+      quantity: safeQuantity,
+      revision: revision,
+    );
     _quantityDebounces[item.cartItemId] = Timer(
       const Duration(milliseconds: 280),
-      () => _commitQuantity(item, safeQuantity, revision),
+      () {
+        _quantityDebounces.remove(item.cartItemId);
+        final pending = _pendingQuantityUpdates.remove(item.cartItemId);
+        if (pending == null) return;
+        _commitQuantity(pending.item, pending.quantity, pending.revision);
+      },
     );
+  }
+
+  Future<void> _moveToWishlist(CartSummaryItemModel item) async {
+    if (_itemsMovingToWishlist.contains(item.cartItemId)) return;
+
+    final token = await _authTokenStorage.readSanctumToken();
+    if (token == null || token.isEmpty) {
+      _showMessage('Please login to update your wishlist.');
+      return;
+    }
+    if (!mounted) return;
+
+    setState(() => _itemsMovingToWishlist.add(item.cartItemId));
+    try {
+      await _wishlistApiService.addToWishlist(
+        sanctumToken: token,
+        productId: item.productId,
+      );
+      if (!mounted) return;
+      _updateQuantity(item, 0);
+      _showMessage('Moved to wishlist');
+    } on DioException catch (exception) {
+      final message = exception.response?.data is Map
+          ? exception.response?.data['message']?.toString()
+          : null;
+      _showMessage(message ?? 'Could not move item to wishlist.');
+    } catch (_) {
+      _showMessage('Could not move item to wishlist.');
+    } finally {
+      if (mounted) {
+        setState(() => _itemsMovingToWishlist.remove(item.cartItemId));
+      }
+    }
   }
 
   void _applyOptimisticQuantity(CartSummaryItemModel item, int quantity) {
@@ -214,23 +303,29 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
       return;
     }
     try {
-      if (quantity == 0) {
-        await _cartApiService.deleteItem(
-          sanctumToken: token,
-          cartItemId: item.cartItemId,
-        );
-      } else {
-        await _cartApiService.updateQuantity(
-          sanctumToken: token,
-          cartItemId: item.cartItemId,
-          quantity: quantity,
-        );
-      }
-      if ((_quantityRevisions[item.cartItemId] ?? 0) != revision) return;
-      final fresh = await _cartApiService.fetchSummary(
-        sanctumToken: token,
-        addressBookId: _address.id,
+      final cart = context.read<CartProvider>();
+      final cartStateVersion = cart.stateVersion;
+      final fresh = await cart.enqueueServerMutation(
+        () async {
+          if (quantity == 0) {
+            await _cartApiService.deleteItem(
+              sanctumToken: token,
+              cartItemId: item.cartItemId,
+            );
+          } else {
+            await _cartApiService.updateQuantity(
+              sanctumToken: token,
+              cartItemId: item.cartItemId,
+              quantity: quantity,
+            );
+          }
+          return _cartApiService.fetchSummary(
+            sanctumToken: token,
+            addressBookId: _address.id,
+          );
+        },
       );
+      if ((_quantityRevisions[item.cartItemId] ?? 0) != revision) return;
       if (!mounted || (_quantityRevisions[item.cartItemId] ?? 0) != revision)
         return;
       setState(() {
@@ -239,8 +334,14 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
         _lastConfirmedSummary = reconciled;
         _emptyStateLogoUrl = fresh.emptyLogoUrl;
       });
+      // The API summary is authoritative. Publish it to the shared provider
+      // so Home, category/product cards, badges, and kept-alive routes render
+      // the confirmed quantity rather than a previous optimistic value.
+      cart.applyConfirmedServerItems(
+        fresh.items,
+        expectedVersion: cartStateVersion,
+      );
       _pendingOriginalCartItems.remove(item.cartItemId);
-      await context.read<CartProvider>().syncFromServer(sanctumToken: token);
     } on DioException catch (exception) {
       final message = exception.response?.data is Map
           ? exception.response?.data['message']?.toString()
@@ -293,6 +394,13 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
   }
 
   Future<void> _continueToPayment() async {
+    await _flushPendingQuantityUpdates();
+    await context.read<CartProvider>().waitForServerMutations();
+    if (!mounted) return;
+    // Revalidate totals, stock, and quantities with Laravel immediately before
+    // payment. This replaces the potentially stale route argument summary.
+    await _loadSummary();
+    if (!mounted) return;
     final summary = _summary;
     if (_isLoading ||
         _errorMessage != null ||
@@ -307,6 +415,24 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
       arguments: CartCheckoutArguments(
         address: _address,
         summary: summary,
+      ),
+    );
+  }
+
+  Future<void> _flushPendingQuantityUpdates() async {
+    final pendingUpdates = _pendingQuantityUpdates.values.toList();
+    for (final entry in _quantityDebounces.entries) {
+      entry.value.cancel();
+    }
+    _quantityDebounces.clear();
+    _pendingQuantityUpdates.clear();
+    await Future.wait(
+      pendingUpdates.map(
+        (pending) => _commitQuantity(
+          pending.item,
+          pending.quantity,
+          pending.revision,
+        ),
       ),
     );
   }
@@ -419,9 +545,12 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
               isDisabled: hasOutOfStockItems || !summary!.canDeliver,
             )
           : null,
-      body: RefreshIndicator(
-        onRefresh: _loadSummary,
-        child: ListView(
+      body: Stack(
+        children: [
+          RefreshIndicator(
+            onRefresh: _loadSummary,
+            child: ListView(
+          controller: _scrollController,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
@@ -458,6 +587,8 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
                 onIncrement: (item) => _updateQuantity(item, item.quantity + 1),
                 onDecrement: (item) => _updateQuantity(item, item.quantity - 1),
                 onRemove: (item) => _updateQuantity(item, 0),
+                onMoveToWishlist: _moveToWishlist,
+                itemsMovingToWishlist: _itemsMovingToWishlist,
               ),
               if (summary.message != null &&
                   summary.message!.trim().isNotEmpty &&
@@ -486,7 +617,10 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
               if (showFooter) const SizedBox(height: 16),
             ],
           ],
-        ),
+            ),
+          ),
+          ScrollToTopButton(controller: _scrollController),
+        ],
       ),
     );
   }
@@ -675,6 +809,8 @@ class _CartItemsList extends StatefulWidget {
     required this.onIncrement,
     required this.onDecrement,
     required this.onRemove,
+    required this.onMoveToWishlist,
+    required this.itemsMovingToWishlist,
   });
 
   final CartSummaryModel summary;
@@ -682,6 +818,8 @@ class _CartItemsList extends StatefulWidget {
   final ValueChanged<CartSummaryItemModel> onIncrement;
   final ValueChanged<CartSummaryItemModel> onDecrement;
   final ValueChanged<CartSummaryItemModel> onRemove;
+  final ValueChanged<CartSummaryItemModel> onMoveToWishlist;
+  final Set<int> itemsMovingToWishlist;
 
   @override
   State<_CartItemsList> createState() => _CartItemsListState();
@@ -726,6 +864,9 @@ class _CartItemsListState extends State<_CartItemsList> {
                     onIncrement: () => widget.onIncrement(item),
                     onDecrement: () => widget.onDecrement(item),
                     onRemove: () => widget.onRemove(item),
+                    onMoveToWishlist: () => widget.onMoveToWishlist(item),
+                    isMovingToWishlist:
+                        widget.itemsMovingToWishlist.contains(item.cartItemId),
               );
             },
           ),

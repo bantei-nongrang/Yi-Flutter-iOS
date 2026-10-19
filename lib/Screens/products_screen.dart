@@ -4,6 +4,7 @@ import 'package:yi_app/app_colors.dart';
 import '../UI/Widgets/Organisms/bottom_cart_container.dart';
 import '../UI/Widgets/Organisms/products_screen_grid.dart';
 import '../UI/Widgets/Organisms/products_screen_sub_category_list.dart';
+import '../UI/Widgets/Atoms/scroll_to_top_button.dart';
 
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({
@@ -23,6 +24,7 @@ class ProductsScreen extends StatefulWidget {
 
 class _ProductsScreenState extends State<ProductsScreen> {
   int? _selectedSubCategoryId;
+  final ScrollController _productsScrollController = ScrollController();
 
   @override
   void initState() {
@@ -35,6 +37,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
     setState(() {
       _selectedSubCategoryId = subCategoryId;
     });
+  }
+
+  @override
+  void dispose() {
+    _productsScrollController.dispose();
+    super.dispose();
   }
 
   @override
@@ -88,6 +96,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     subCategoryId: _selectedSubCategoryId,
                     categoryName: widget.categoryName,
                     hasSubCategoryRail: showSubCategoryList,
+                    scrollController: _productsScrollController,
                   ),
                 ),
               ),
@@ -97,6 +106,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ],
           ),
           const BottomStickyContainer(),
+          ScrollToTopButton(
+            controller: _productsScrollController,
+            bottomOffset: 82,
+          ),
         ],
       ),
     );

@@ -41,7 +41,7 @@ Widget buildAddToCartButton({
             size: normalizedSize,
           );
           final quantity =
-              cartItem?.quantity ?? cart.quantityForProduct(productId);
+              cartItem?.quantity ?? 0;
           final canAddMore = cart.canAdd(
             productId: productId,
             variantId: cartItem?.variantId ?? variantId,
@@ -142,7 +142,7 @@ Future<void> _handleAddToCart({
 }) async {
   final cart = context.read<CartProvider>();
   // Update the product, cart badge and sticky cart bar before any disk or
-  // network work. The request below is serialized per product afterwards.
+  // network work. The provider serializes the server request afterwards.
   final didAdd = cart.addItem(
     productId: productId,
     productName: productName,
@@ -163,39 +163,46 @@ Future<void> _handleAddToCart({
     return;
   }
 
+  // Queue the *whole* operation now, including variant resolution. This makes
+  // the pending mutation visible to Cart Review before navigation can start a
+  // Laravel summary request one quantity behind.
+  final serverMutation = cart.enqueueServerMutation(() async {
+    final token = await AuthTokenStorage().readSanctumToken();
+    if (token == null || token.isEmpty) {
+      throw const _CartMutationException('Please login to add items');
+    }
+
+    final resolvedVariant = await _resolveCartVariant(
+      productId: productId,
+      variantId: variantId,
+      variantType: variantType,
+      price: price,
+      stock: stock,
+      size: size,
+    );
+    if (resolvedVariant == null) {
+      throw _CartMutationException(
+        size == null || size.trim().isEmpty
+            ? 'Please select a size'
+            : 'Variant is required for this product',
+      );
+    }
+
+    await CartApiService().addItem(
+      sanctumToken: token,
+      productId: productId,
+      fashionVariantId:
+          resolvedVariant.type == 'fashion' ? resolvedVariant.id : null,
+      otherVariantId:
+          resolvedVariant.type == 'other' ? resolvedVariant.id : null,
+    );
+  });
+
   unawaited(_enqueueCartMutation(
     pendingKey,
     () async {
       try {
-        final token = await AuthTokenStorage().readSanctumToken();
-        if (token == null || token.isEmpty) {
-          throw const _CartMutationException('Please login to add items');
-        }
-
-        final resolvedVariant = await _resolveCartVariant(
-          productId: productId,
-          variantId: variantId,
-          variantType: variantType,
-          price: price,
-          stock: stock,
-          size: size,
-        );
-        if (resolvedVariant == null) {
-          throw _CartMutationException(
-            size == null || size.trim().isEmpty
-                ? 'Please select a size'
-                : 'Variant is required for this product',
-          );
-        }
-
-        await CartApiService().addItem(
-          sanctumToken: token,
-          productId: productId,
-          fashionVariantId:
-              resolvedVariant.type == 'fashion' ? resolvedVariant.id : null,
-          otherVariantId:
-              resolvedVariant.type == 'other' ? resolvedVariant.id : null,
-        );
+        await serverMutation;
       } on DioException catch (exception) {
         _rollbackLatestOptimisticUnit(cart, productId);
         final message = exception.response?.data is Map
@@ -303,42 +310,49 @@ Future<void> _handleRemoveFromCart({
 
     if (item.cartItemId != null && item.cartItemId! > 0) {
       if (currentQuantity <= 1) {
-        await cartApiService.deleteItem(
-          sanctumToken: token,
-          cartItemId: item.cartItemId!,
+        await cart.enqueueServerMutation(
+          () => cartApiService.deleteItem(
+            sanctumToken: token,
+            cartItemId: item.cartItemId!,
+          ),
         );
       } else {
-        await cartApiService.updateQuantity(
-          sanctumToken: token,
-          cartItemId: item.cartItemId!,
-          quantity: currentQuantity - 1,
+        await cart.enqueueServerMutation(
+          () => cartApiService.updateQuantity(
+            sanctumToken: token,
+            cartItemId: item.cartItemId!,
+            quantity: currentQuantity - 1,
+          ),
         );
       }
     } else {
       // The user can tap minus before the add-triggered refresh attaches a
       // server cart-item ID to this optimistic item. Find and delete that
       // server item instead of syncing it back into the UI as quantity 1.
-      final serverItems = await cartApiService.fetchItems(sanctumToken: token);
-      CartSummaryItemModel? serverItem;
-      for (final candidate in serverItems) {
-        final matchesProduct = candidate.productId == item.productId;
-        final matchesVariant = item.variantId == null ||
-            item.variantId! <= 0 ||
-            candidate.variantId == item.variantId;
-        final matchesType = item.variantType == null ||
-            item.variantType!.isEmpty ||
-            candidate.variantType == item.variantType;
-        if (matchesProduct && matchesVariant && matchesType) {
-          serverItem = candidate;
-          break;
+      await cart.enqueueServerMutation(() async {
+        final serverItems =
+            await cartApiService.fetchItems(sanctumToken: token);
+        CartSummaryItemModel? serverItem;
+        for (final candidate in serverItems) {
+          final matchesProduct = candidate.productId == item.productId;
+          final matchesVariant = item.variantId == null ||
+              item.variantId! <= 0 ||
+              candidate.variantId == item.variantId;
+          final matchesType = item.variantType == null ||
+              item.variantType!.isEmpty ||
+              candidate.variantType == item.variantType;
+          if (matchesProduct && matchesVariant && matchesType) {
+            serverItem = candidate;
+            break;
+          }
         }
-      }
-      if (serverItem != null && serverItem.cartItemId > 0) {
-        await cartApiService.deleteItem(
-          sanctumToken: token,
-          cartItemId: serverItem.cartItemId,
-        );
-      }
+        if (serverItem != null && serverItem.cartItemId > 0) {
+          await cartApiService.deleteItem(
+            sanctumToken: token,
+            cartItemId: serverItem.cartItemId,
+          );
+        }
+      });
       return;
     }
 

@@ -12,11 +12,13 @@ class ProductsGrid extends StatefulWidget {
     required this.subCategoryId,
     required this.categoryName,
     this.hasSubCategoryRail = false,
+    this.scrollController,
   });
 
   final int? subCategoryId;
   final String categoryName;
   final bool hasSubCategoryRail;
+  final ScrollController? scrollController;
 
   @override
   State<ProductsGrid> createState() => _ProductsGridState();
@@ -178,6 +180,7 @@ class _ProductsGridState extends State<ProductsGrid> {
                 cardWidth / (imageHeight + textSectionHeight);
 
             return CustomScrollView(
+              controller: widget.scrollController,
               shrinkWrap: true,
               physics: const BouncingScrollPhysics(),
               slivers: [

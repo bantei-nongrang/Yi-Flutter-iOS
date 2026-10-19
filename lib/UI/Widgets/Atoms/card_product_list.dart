@@ -3,6 +3,7 @@ import 'package:yi_app/UI/Widgets/Atoms/cached_product_image.dart';
 import 'package:yi_app/Models/front_page_product_model.dart';
 import 'package:yi_app/Models/product_detail_arguments.dart';
 import 'package:yi_app/product_image_constants.dart';
+import 'package:yi_app/UI/Widgets/Atoms/product_rating_badge.dart';
 
 import '../Organisms/product_description_modal_opener.dart';
 import 'add_to_cart_button.dart';
@@ -77,12 +78,25 @@ class ProductCardForList extends StatelessWidget {
                   border: Border.all(color: Colors.grey.shade200, width: 1),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: _ProductListImage(
-                    index: index,
-                    imageUrl: imageUrl,
-                  ),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: _ProductListImage(
+                          index: index,
+                          imageUrl: imageUrl,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 6,
+                      bottom: 6,
+                      child: ProductRatingBadge(
+                        rating: listedProduct?.averageRating,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

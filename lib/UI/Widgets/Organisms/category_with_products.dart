@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:yi_app/Models/front_page_product_model.dart';
+import 'package:yi_app/Services/front_page_product_api_service.dart';
 import 'package:yi_app/product_image_constants.dart';
 
 import '../Atoms/app_loading.dart';
@@ -10,17 +11,21 @@ class CatgorywithProducts extends StatefulWidget {
     super.key,
     this.title = 'Milk and Breads',
     required this.fetchProducts,
+    this.onViewAll,
+    this.maxProducts = 8,
   });
 
   final String? title;
-  final Future<List<FrontPageProductModel>> Function() fetchProducts;
+  final Future<FeaturedProductsPage> Function() fetchProducts;
+  final VoidCallback? onViewAll;
+  final int maxProducts;
 
   @override
   State<CatgorywithProducts> createState() => _CatgorywithProductsState();
 }
 
 class _CatgorywithProductsState extends State<CatgorywithProducts> {
-  late Future<List<FrontPageProductModel>> _productsFuture;
+  late Future<FeaturedProductsPage> _productsFuture;
 
   @override
   void initState() {
@@ -36,7 +41,7 @@ class _CatgorywithProductsState extends State<CatgorywithProducts> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<FrontPageProductModel>>(
+    return FutureBuilder<FeaturedProductsPage>(
       future: _productsFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -64,7 +69,12 @@ class _CatgorywithProductsState extends State<CatgorywithProducts> {
           );
         }
 
-        final products = snapshot.data ?? [];
+        final page = snapshot.data;
+        final products = page?.products ?? const <FrontPageProductModel>[];
+        // Laravel normally supplies `meta.total`. Some grocery responses only
+        // return `data`; in that case this is the untrimmed response count,
+        // not the five cards rendered below.
+        final totalProducts = page?.total ?? products.length;
         if (products.isEmpty) {
           return const SliverToBoxAdapter(child: SizedBox.shrink());
         }
@@ -75,18 +85,78 @@ class _CatgorywithProductsState extends State<CatgorywithProducts> {
             children: [
               Padding(
                 padding: const EdgeInsets.all(8.0),
-                child: Text(
-                  widget.title!,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 25,
-                  ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.title!,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 22,
+                        ),
+                      ),
+                    ),
+                    if (totalProducts > widget.maxProducts &&
+                        widget.onViewAll != null)
+                      Material(
+                        color: Colors.black,
+                        borderRadius: BorderRadius.circular(18),
+                        child: InkWell(
+                          onTap: widget.onViewAll,
+                          borderRadius: BorderRadius.circular(18),
+                          child: Container(
+                            height: 36,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: const Color(0xFF2B2B2B),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.14),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'See all',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelMedium
+                                      ?.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
               SizedBox(
                 height: kFrontPageCardHeight,
                 child: ListView.builder(
-                  itemCount: products.length,
+                  // This is the visual limit. It intentionally does not rely
+                  // on the API page size, which can be ignored by the server.
+                  itemCount: products.length > widget.maxProducts
+                      ? widget.maxProducts
+                      : products.length,
                   padding: EdgeInsets.zero,
                   shrinkWrap: true,
                   physics: const BouncingScrollPhysics(),

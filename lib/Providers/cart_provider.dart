@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:yi_app/Models/cart_summary_model.dart';
 import 'package:yi_app/Services/cart_api_service.dart';
 
 class CartItem {
@@ -58,16 +59,49 @@ class CartItem {
 
 class CartProvider extends ChangeNotifier {
   final Map<String, CartItem> _items = {};
+  // Every cart endpoint changes the same server-side basket. Serializing these
+  // mutations prevents an older +/- request from completing after a newer one
+  // and replacing its quantity.
+  Future<void> _serverMutationTail = Future<void>.value();
   // A server read must not overwrite a user action made while it was loading.
   int _localChangeVersion = 0;
 
   List<CartItem> get items => _items.values.toList(growable: false);
+
+  /// Monotonically changes for every optimistic or confirmed cart snapshot.
+  /// Callers use this to reject server responses that were superseded while
+  /// their request was in flight.
+  int get stateVersion => _localChangeVersion;
 
   int get totalItems =>
       _items.values.fold(0, (total, item) => total + item.quantity);
 
   double get subtotal =>
       _items.values.fold(0, (total, item) => total + item.lineTotal);
+
+  /// Runs a cart API mutation after all earlier cart mutations have settled.
+  /// UI state remains optimistic; this only establishes the server ordering.
+  Future<T> enqueueServerMutation<T>(Future<T> Function() mutation) {
+    final next = _serverMutationTail.then<T>(
+      (_) => mutation(),
+      onError: (_, __) => mutation(),
+    );
+    _serverMutationTail = next.then<void>(
+      (_) {},
+      onError: (_, __) {},
+    );
+    return next;
+  }
+
+  /// Waits until all mutations that were queued before this call are settled.
+  /// Checkout uses this before fetching Laravel's authoritative cart summary.
+  Future<void> waitForServerMutations() async {
+    while (true) {
+      final queuedMutations = _serverMutationTail;
+      await queuedMutations;
+      if (identical(queuedMutations, _serverMutationTail)) return;
+    }
+  }
 
   bool containsProduct(int productId) {
     return _items.values.any((item) => item.productId == productId);
@@ -347,6 +381,16 @@ class CartProvider extends ChangeNotifier {
   Future<void> syncFromServer({
     required String sanctumToken,
   }) async {
+    // Do not fetch a halfway-updated basket. In particular, an add for item A
+    // must not refresh the provider before a queued optimistic add for item B
+    // has reached the server.
+    while (true) {
+      final versionBeforeQueueWait = _localChangeVersion;
+      final queuedMutations = _serverMutationTail;
+      await queuedMutations;
+      if (versionBeforeQueueWait == _localChangeVersion) break;
+    }
+
     final syncStartedAtVersion = _localChangeVersion;
     final apiItems = await CartApiService().fetchItems(
       sanctumToken: sanctumToken,
@@ -395,9 +439,70 @@ class CartProvider extends ChangeNotifier {
     // previous add-triggered sync is still in flight.
     if (syncStartedAtVersion != _localChangeVersion) return;
 
+    _replaceWithServerItems(syncedItems);
+  }
+
+  /// Applies an already-confirmed cart response (such as Cart Review's
+  /// summary) to the single shared cart state without issuing another GET.
+  /// This is deliberately public so screens with richer cart responses do not
+  /// keep their own final quantity separate from the provider.
+  bool applyConfirmedServerItems(
+    List<CartSummaryItemModel> apiItems, {
+    int? expectedVersion,
+  }) {
+    if (expectedVersion != null && expectedVersion != _localChangeVersion) {
+      return false;
+    }
+    final syncedItems = <String, CartItem>{};
+
+    for (final apiItem in apiItems) {
+      final variantType = apiItem.variantType.trim().isNotEmpty
+          ? apiItem.variantType.trim()
+          : null;
+      final label = apiItem.variantLabel.trim().isNotEmpty
+          ? apiItem.variantLabel.trim()
+          : apiItem.size.trim();
+      final cartKey = _cartKey(
+        productId: apiItem.productId,
+        variantId: apiItem.variantId,
+        variantType: variantType,
+        size: label.isNotEmpty ? label : null,
+      );
+
+      final nextItem = CartItem(
+        cartKey: cartKey,
+        cartItemId: apiItem.cartItemId,
+        productId: apiItem.productId,
+        productName: apiItem.productName,
+        price: apiItem.unitPrice.toStringAsFixed(0),
+        quantity: apiItem.quantity,
+        variantId: apiItem.variantId,
+        variantType: variantType,
+        imageUrl: apiItem.imageUrl,
+        stock: apiItem.stock,
+        size: label.isNotEmpty ? label : null,
+      );
+
+      final existing = syncedItems[cartKey];
+      syncedItems[cartKey] = existing == null
+          ? nextItem
+          : existing.copyWith(
+              quantity: existing.quantity + nextItem.quantity,
+              stock: nextItem.stock,
+            );
+    }
+
+    _replaceWithServerItems(syncedItems);
+    return true;
+  }
+
+  void _replaceWithServerItems(Map<String, CartItem> syncedItems) {
     _items
       ..clear()
       ..addAll(syncedItems);
+    // Mark this replacement as a state change too, so an older in-flight GET
+    // cannot overwrite the confirmed cart snapshot that was just applied.
+    _localChangeVersion++;
     notifyListeners();
   }
 

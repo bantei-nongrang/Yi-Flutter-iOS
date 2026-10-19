@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:yi_app/Utils/laravel_image_url.dart';
 
 class ProductListItemModel {
@@ -13,6 +14,8 @@ class ProductListItemModel {
     this.stock,
     this.imageUrl,
     this.createdAt,
+    this.averageRating,
+    this.ratingCount,
   });
 
   final int id;
@@ -26,11 +29,18 @@ class ProductListItemModel {
   final int? stock;
   final String? imageUrl;
   final DateTime? createdAt;
+  final double? averageRating;
+  final int? ratingCount;
 
   factory ProductListItemModel.fromJson(Map<dynamic, dynamic> json) {
     final productName = _readProductName(json);
+    final rating = _readRating(json);
+    final productId = _readProductId(json);
+    debugPrint(
+      'Rating badge [product-list] product=$productId raw=${_rawRating(json)} parsed=$rating',
+    );
     return ProductListItemModel(
-      id: _readProductId(json),
+      id: productId,
       productName: productName,
       brandName: json['brand_name']?.toString() ?? '',
       mrp: _readPrice(json, ['mrp', 'regular_price', 'price_mrp']),
@@ -45,10 +55,57 @@ class ProductListItemModel {
       stock: _readStock(json),
       imageUrl: _readImageUrl(json),
       createdAt: _readCreatedAt(json),
+      averageRating: rating,
+      ratingCount: _readInt(json, const ['rating_count', 'reviews_count']),
     );
   }
 
   int get detailProductId => id;
+}
+
+double? _readRating(Map<dynamic, dynamic> json) {
+  for (final source in [json, if (json['product'] is Map) json['product'] as Map]) {
+    for (final key in const [
+      'average_rating',
+      'avg_rating',
+      'averageRating',
+      'rating_average',
+      'reviews_avg_rating',
+      'reviews_average_rating',
+      'average_review_rating',
+      'rating',
+    ]) {
+      final value = double.tryParse(source[key]?.toString() ?? '');
+      if (value != null && value > 0) return value;
+    }
+  }
+  return null;
+}
+
+dynamic _rawRating(Map<dynamic, dynamic> json) {
+  for (final source in [json, if (json['product'] is Map) json['product'] as Map]) {
+    for (final key in const [
+      'average_rating',
+      'avg_rating',
+      'averageRating',
+      'rating_average',
+      'reviews_avg_rating',
+      'reviews_average_rating',
+      'average_review_rating',
+      'rating',
+    ]) {
+      if (source[key] != null) return source[key];
+    }
+  }
+  return null;
+}
+
+int? _readInt(Map<dynamic, dynamic> json, List<String> keys) {
+  for (final key in keys) {
+    final value = int.tryParse(json[key]?.toString() ?? '');
+    if (value != null) return value;
+  }
+  return null;
 }
 
 int? _readBrandId(Map<dynamic, dynamic> json) {

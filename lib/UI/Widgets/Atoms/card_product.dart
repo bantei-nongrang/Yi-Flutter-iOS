@@ -3,6 +3,7 @@ import 'package:yi_app/Models/product_detail_arguments.dart';
 import 'package:yi_app/Models/product_list_item_model.dart';
 import 'package:yi_app/product_image_constants.dart';
 import 'package:yi_app/UI/Widgets/Atoms/cached_product_image.dart';
+import 'package:yi_app/UI/Widgets/Atoms/product_rating_badge.dart';
 
 import 'add_to_cart_button.dart';
 
@@ -52,11 +53,22 @@ class ProductCard extends StatelessWidget {
           children: [
             AspectRatio(
               aspectRatio: compact ? 1.05 : kLaravelProductImageAspectRatio,
-              child: ClipRRect(
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(compact ? 8.0 : 10.0),
-                ),
-                child: _ProductCardImage(imageUrl: product.imageUrl),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(compact ? 8.0 : 10.0),
+                      ),
+                      child: _ProductCardImage(imageUrl: product.imageUrl),
+                    ),
+                  ),
+                  Positioned(
+                    left: 6,
+                    bottom: 6,
+                    child: ProductRatingBadge(rating: product.averageRating),
+                  ),
+                ],
               ),
             ),
             SizedBox(height: compact ? 4.0 : 6.0),

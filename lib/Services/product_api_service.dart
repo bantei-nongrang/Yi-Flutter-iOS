@@ -16,7 +16,9 @@ class ProductApiService {
     int? brandId,
   }) async {
     final responseData = await ProductCacheService.instance.getOrFetch(
-      'subcategory:$subCategoryId:sort:${sortBy ?? ''}:brand:${brandId ?? ''}',
+      // Version this entry after adding rating support to list payloads. Older
+      // cached responses can predate the rating fields used by product cards.
+      'subcategory:v2:$subCategoryId:sort:${sortBy ?? ''}:brand:${brandId ?? ''}',
       maxAge: const Duration(minutes: 10),
       fetch: () async => (await _dio.get(
         '${AuthApiService.apiBaseUrl}/subcategories/$subCategoryId/products',
@@ -69,7 +71,8 @@ class ProductApiService {
   Future<List<ProductListItemModel>> searchProducts(String search) async {
     final normalizedSearch = search.trim().toLowerCase();
     final responseData = await ProductCacheService.instance.getOrFetch(
-      'search:$normalizedSearch',
+      // Keep caching, but start search from a response with rating metadata.
+      'search:v2:$normalizedSearch',
       maxAge: const Duration(minutes: 5),
       fetch: () async => (await _dio.get(
         '${AuthApiService.apiBaseUrl}/search_products',
@@ -82,7 +85,7 @@ class ProductApiService {
 
   Future<List<ProductListItemModel>> sortProducts(String sortBy) async {
     final responseData = await ProductCacheService.instance.getOrFetch(
-      'all-products-sort:$sortBy',
+      'all-products-sort:v2:$sortBy',
       maxAge: const Duration(minutes: 10),
       fetch: () async => (await _dio.get(
         '${AuthApiService.apiBaseUrl}/products-sort',
@@ -109,6 +112,10 @@ class ProductApiService {
     }
 
     return ProductDetailModel.fromJson(const {});
+  }
+
+  Future<void> invalidateProductDetail(int productId) {
+    return ProductCacheService.instance.invalidate('detail:$productId');
   }
 
   Future<Response<dynamic>> submitProductReview({

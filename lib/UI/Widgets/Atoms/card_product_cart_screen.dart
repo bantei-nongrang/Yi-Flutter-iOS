@@ -15,6 +15,8 @@ class CartProductCard extends StatelessWidget {
     this.onIncrement,
     this.onDecrement,
     this.onRemove,
+    this.onMoveToWishlist,
+    this.isMovingToWishlist = false,
   });
 
   final CartItem? item;
@@ -22,6 +24,8 @@ class CartProductCard extends StatelessWidget {
   final VoidCallback? onIncrement;
   final VoidCallback? onDecrement;
   final VoidCallback? onRemove;
+  final VoidCallback? onMoveToWishlist;
+  final bool isMovingToWishlist;
 
   @override
   Widget build(BuildContext context) {
@@ -85,15 +89,19 @@ class CartProductCard extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 0),
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.only(top: 10),
         color: Colors.white,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
           children: [
-            Expanded(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 0),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                   Container(
                     width: 72,
                     height: 72,
@@ -193,87 +201,141 @@ class CartProductCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                SizedBox(
-                  width: 30,
-                  height: 30,
-                  child: IconButton(
-                    tooltip: 'Remove item',
-                    onPressed: onRemove,
-                    padding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(
-                      Icons.delete_outline_rounded,
-                      size: 19,
-                      color: Colors.black54,
+                      ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 6),
+                  const SizedBox(width: 8),
+                  Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
                 Container(
                   height: 30,
-                  width: MediaQuery.sizeOf(context).width < 360 ? 88 : 105,
-                  padding: const EdgeInsets.symmetric(horizontal: 0),
+                  // Reserve fixed space for both actions and a multi-digit
+                  // value. Letting the middle Expanded collapse caused 10+
+                  // to wrap one digit per line on narrow devices.
+                  width: MediaQuery.sizeOf(context).width < 360 ? 106 : 116,
                   decoration: BoxDecoration(
                     color: AppColors.primaryGreenColor,
                     borderRadius: BorderRadius.circular(8.0),
                   ),
                   child: Row(
                     children: [
-                      IconButton(
-                        onPressed: () {
-                          if (onDecrement != null) {
-                            onDecrement!();
-                          } else if (localItem != null) {
-                            context.read<CartProvider>().decrement(localItem.cartKey);
-                          }
-                        },
-                        padding: EdgeInsets.zero,
-                        icon: const Icon(
-                          Icons.remove,
-                          color: Colors.white,
-                          size: 10,
+                      SizedBox(
+                        width: 30,
+                        child: IconButton(
+                          onPressed: () {
+                            if (onDecrement != null) {
+                              onDecrement!();
+                            } else if (localItem != null) {
+                              context
+                                  .read<CartProvider>()
+                                  .decrement(localItem.cartKey);
+                            }
+                          },
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 30,
+                            height: 30,
+                          ),
+                          icon: const Icon(
+                            Icons.remove,
+                            color: Colors.white,
+                            size: 14,
+                          ),
                         ),
                       ),
-                      Expanded(
+                      SizedBox(
+                        width: 46,
                         child: Text(
                           quantity.toString(),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.white),
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.visible,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                      IconButton(
-                        onPressed: localItem?.stock != null &&
-                                localItem!.quantity >= localItem.stock!
-                            ? null
-                            : isOutOfStock
-                                ? null
-                                : () {
-                                    if (onIncrement != null) {
-                                      onIncrement!();
-                                    } else if (localItem != null) {
-                                      context
-                                          .read<CartProvider>()
-                                          .increment(localItem.cartKey);
-                                    }
-                                  },
-                        padding: EdgeInsets.zero,
-                        icon: const Icon(
-                          Icons.add,
-                          color: Colors.white,
-                          size: 10,
+                      SizedBox(
+                        width: 30,
+                        child: IconButton(
+                          onPressed: localItem?.stock != null &&
+                                  localItem!.quantity >= localItem.stock!
+                              ? null
+                              : isOutOfStock
+                                  ? null
+                                  : () {
+                                      if (onIncrement != null) {
+                                        onIncrement!();
+                                      } else if (localItem != null) {
+                                        context
+                                            .read<CartProvider>()
+                                            .increment(localItem.cartKey);
+                                      }
+                                    },
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 30,
+                            height: 30,
+                          ),
+                          icon: const Icon(
+                            Icons.add,
+                            color: Colors.white,
+                            size: 14,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
               ],
+            ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Divider(height: 1, color: Color(0xffE8EAED)),
+            SizedBox(
+              height: 44,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextButton.icon(
+                      onPressed: isMovingToWishlist ? null : onRemove,
+                      icon: const Icon(Icons.remove_shopping_cart_outlined, size: 18),
+                      label: const Text('Remove'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.grey.shade800,
+                        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                  Container(width: 1, height: 22, color: const Color(0xffE8EAED)),
+                  Expanded(
+                    child: TextButton.icon(
+                      onPressed: isMovingToWishlist ? null : onMoveToWishlist,
+                      icon: isMovingToWishlist
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.favorite_border_rounded, size: 18),
+                      label: Text(
+                        isMovingToWishlist ? 'Moving...' : 'Move to Wishlist',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.primaryGreenColor,
+                        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

@@ -7,6 +7,7 @@ import 'package:yi_app/Services/product_api_service.dart';
 
 import '../UI/Widgets/Atoms/card_product.dart';
 import '../UI/Widgets/Atoms/app_loading.dart';
+import '../UI/Widgets/Atoms/scroll_to_top_button.dart';
 import '../app_colors.dart';
 
 class ProductSearchScreen extends StatefulWidget {
@@ -32,6 +33,7 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
   final ProductApiService _searchApiService = ProductApiService();
   late final TextEditingController _searchController;
   late final FocusNode _searchFocusNode;
+  final ScrollController _scrollController = ScrollController();
   Timer? _debounce;
   int _requestToken = 0;
 
@@ -57,6 +59,7 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
     _searchFocusNode
       ..removeListener(_onSearchFocusChanged)
       ..dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -307,12 +310,15 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async {
-            await _loadProducts();
-          },
-          child: CustomScrollView(
+      body: Stack(
+        children: [
+          SafeArea(
+            child: RefreshIndicator(
+              onRefresh: () async {
+                await _loadProducts();
+              },
+              child: CustomScrollView(
+                controller: _scrollController,
             physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics(),
             ),
@@ -496,8 +502,11 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                   ),
                 ),
             ],
+              ),
+            ),
           ),
-        ),
+          ScrollToTopButton(controller: _scrollController),
+        ],
       ),
     );
   }

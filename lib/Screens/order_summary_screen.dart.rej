@@ -1,0 +1,64 @@
+diff a/lib/Screens/order_summary_screen.dart b/lib/Screens/order_summary_screen.dart	(rejected hunks)
+@@ -684,11 +692,13 @@ class _ProductDetailsCard extends StatelessWidget {
+   const _ProductDetailsCard({
+     required this.order,
+     required this.currentUserName,
++    required this.currentUserId,
+     required this.onCancelPressed,
+     required this.onProductPressed,
+   });
+ 
+   final OrderDetailModel order;
+   final String currentUserName;
++  final int? currentUserId;
+@@ -1387,11 +1401,13 @@ class _OrderReviewComposer extends StatefulWidget {
+     required this.productId,
+     required this.productName,
+     required this.currentUserName,
++    required this.currentUserId,
+   });
+ 
+   final int productId;
+   final String productName;
+   final String currentUserName;
++  final int? currentUserId;
+@@ -1404,6 +1420,7 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
+   late Future<ProductDetailModel> _productDetailFuture;
+ 
+   ProductReviewModel? _myReview;
++  int _detailRequestGeneration = 0;
+@@ -1472,11 +1491,12 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
+         rating: rating,
+         review: review,
+       );
+ 
++      await _productApiService.invalidateProductDetail(widget.productId);
+       if (!mounted) return;
+       ScaffoldMessenger.of(context).showSnackBar(
+         const SnackBar(content: Text('Review submitted successfully')),
+       );
+-      await _reload();
++      await _reload(forceRefresh: true);
+@@ -1520,11 +1540,12 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
+         rating: result.rating,
+         review: result.review,
+       );
+ 
++      await _productApiService.invalidateProductDetail(widget.productId);
+       if (!mounted) return;
+       ScaffoldMessenger.of(context).showSnackBar(
+         const SnackBar(content: Text('Review updated successfully')),
+       );
+-      await _reload();
++      await _reload(forceRefresh: true);
+@@ -1582,11 +1603,12 @@ class _OrderReviewComposerState extends State<_OrderReviewComposer> {
+         reviewId: review.id,
+       );
+ 
++      await _productApiService.invalidateProductDetail(widget.productId);
+       if (!mounted) return;
+       ScaffoldMessenger.of(context).showSnackBar(
+         const SnackBar(content: Text('Review deleted successfully')),
+       );
+-      await _reload();
++      await _reload(forceRefresh: true);

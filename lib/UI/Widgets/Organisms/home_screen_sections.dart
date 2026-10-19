@@ -115,7 +115,7 @@ class _HomeScreenSectionState extends State<_HomeScreenSection> {
               widget.section.heading,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
-                fontSize: 25,
+                fontSize: 22,
               ),
             ),
           ),

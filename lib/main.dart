@@ -137,10 +137,24 @@ class MainApp extends StatefulWidget {
 }
 
 class _MainAppState extends State<MainApp> {
+  late final CartProvider _cartProvider;
+
+  @override
+  void initState() {
+    super.initState();
+    _cartProvider = CartProvider();
+  }
+
+  @override
+  void dispose() {
+    _cartProvider.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => CartProvider(),
+    return ChangeNotifierProvider<CartProvider>.value(
+      value: _cartProvider,
       child: MaterialApp(
         title: 'Yï',
         debugShowCheckedModeBanner: false,

@@ -5,10 +5,13 @@ import 'package:yi_app/Models/wishlist_item_model.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/wishlist_api_service.dart';
 import 'package:yi_app/app_colors.dart';
+import 'package:yi_app/navigation_observer.dart';
 import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
 import 'package:yi_app/UI/Widgets/Atoms/cart_badge_icon.dart';
 import 'package:yi_app/UI/Widgets/Atoms/add_to_cart_button.dart';
 import 'package:yi_app/UI/Widgets/Atoms/cached_product_image.dart';
+import 'package:yi_app/UI/Widgets/Atoms/product_rating_badge.dart';
+import 'package:yi_app/UI/Widgets/Atoms/scroll_to_top_button.dart';
 import 'package:yi_app/UI/Widgets/Organisms/home_screen_floating_action_button_widget.dart';
 
 class WishlistScreen extends StatefulWidget {
@@ -18,16 +21,45 @@ class WishlistScreen extends StatefulWidget {
   State<WishlistScreen> createState() => _WishlistScreenState();
 }
 
-class _WishlistScreenState extends State<WishlistScreen> {
+class _WishlistScreenState extends State<WishlistScreen> with RouteAware {
   final AuthTokenStorage _authTokenStorage = AuthTokenStorage();
   final WishlistApiService _wishlistApiService = WishlistApiService();
   late Future<List<WishlistItemModel>> _wishlistFuture;
+  PageRoute<dynamic>? _observedRoute;
   int _selectedIndex = 2;
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _wishlistFuture = _fetchWishlist();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic> && route != _observedRoute) {
+      if (_observedRoute != null) {
+        routeObserver.unsubscribe(this);
+      }
+      _observedRoute = route;
+      routeObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void dispose() {
+    routeObserver.unsubscribe(this);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Refresh data after returning from another screen (for example, Cart
+  /// Review), while FutureBuilder keeps the already rendered wishlist visible.
+  @override
+  void didPopNext() {
+    _refreshWishlist();
   }
 
   Future<List<WishlistItemModel>> _fetchWishlist() async {
@@ -39,11 +71,13 @@ class _WishlistScreenState extends State<WishlistScreen> {
     return _wishlistApiService.fetchWishlist(sanctumToken: sanctumToken);
   }
 
-  void _retry() {
+  void _refreshWishlist() {
     setState(() {
       _wishlistFuture = _fetchWishlist();
     });
   }
+
+  void _retry() => _refreshWishlist();
 
   void _showCategorySheet() {
     showModalBottomSheet(
@@ -73,6 +107,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
         _showCategorySheet();
         break;
       case 2:
+        _refreshWishlist();
         break;
       case 3:
         Navigator.of(context).pushNamed('/cart');
@@ -96,7 +131,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Removed from wishlist')),
       );
-      _retry();
+      _refreshWishlist();
     } on DioException catch (exception) {
       if (!mounted) return;
       final message = exception.response?.data is Map
@@ -175,14 +210,19 @@ class _WishlistScreenState extends State<WishlistScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<List<WishlistItemModel>>(
-        future: _wishlistFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+      body: Stack(
+        children: [
+          FutureBuilder<List<WishlistItemModel>>(
+            future: _wishlistFuture,
+            builder: (context, snapshot) {
+          // A refresh keeps existing products on screen, avoiding a loading
+          // flash whenever users return to the Wishlist tab.
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
             return const AppListLoading();
           }
 
-          if (snapshot.hasError) {
+          if (snapshot.hasError && !snapshot.hasData) {
             final message = snapshot.error is DioException
                 ? 'Failed to load wishlist'
                 : snapshot.error.toString();
@@ -214,6 +254,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
           }
 
           return ListView.separated(
+            controller: _scrollController,
             padding: const EdgeInsets.fromLTRB(12, 14, 12, 20),
             physics: const BouncingScrollPhysics(),
             itemCount: items.length,
@@ -226,7 +267,10 @@ class _WishlistScreenState extends State<WishlistScreen> {
               );
             },
           );
-        },
+            },
+          ),
+          ScrollToTopButton(controller: _scrollController),
+        ],
       ),
     );
   }
@@ -324,9 +368,22 @@ class _WishlistItemCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: _WishlistItemImage(imageUrl: item.imageUrl),
+              SizedBox(
+                width: 106,
+                height: 106,
+                child: Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: _WishlistItemImage(imageUrl: item.imageUrl),
+                    ),
+                    Positioned(
+                      left: 6,
+                      bottom: 6,
+                      child: ProductRatingBadge(rating: item.averageRating),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
