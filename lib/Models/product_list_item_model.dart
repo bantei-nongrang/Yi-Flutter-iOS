@@ -64,40 +64,19 @@ class ProductListItemModel {
 }
 
 double? _readRating(Map<dynamic, dynamic> json) {
-  for (final source in [json, if (json['product'] is Map) json['product'] as Map]) {
-    for (final key in const [
-      'average_rating',
-      'avg_rating',
-      'averageRating',
-      'rating_average',
-      'reviews_avg_rating',
-      'reviews_average_rating',
-      'average_review_rating',
-      'rating',
-    ]) {
-      final value = double.tryParse(source[key]?.toString() ?? '');
-      if (value != null && value > 0) return value;
-    }
-  }
-  return null;
+  final product = json['product'];
+  final source = product is Map ? product : json;
+
+  final value = source['average_rating'];
+
+  return double.tryParse(value?.toString() ?? '');
 }
 
 dynamic _rawRating(Map<dynamic, dynamic> json) {
-  for (final source in [json, if (json['product'] is Map) json['product'] as Map]) {
-    for (final key in const [
-      'average_rating',
-      'avg_rating',
-      'averageRating',
-      'rating_average',
-      'reviews_avg_rating',
-      'reviews_average_rating',
-      'average_review_rating',
-      'rating',
-    ]) {
-      if (source[key] != null) return source[key];
-    }
-  }
-  return null;
+  final product = json['product'];
+  final source = product is Map ? product : json;
+
+  return source['average_rating'];
 }
 
 int? _readInt(Map<dynamic, dynamic> json, List<String> keys) {

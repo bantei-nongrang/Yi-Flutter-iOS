@@ -359,23 +359,24 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return _isWishlisted ? _removeFromWishlist() : _addToWishlist();
   }
 
-  void _shareProduct() {
+  Future<void> _shareProduct() async {
     final productName = _currentProductName.trim();
     final productLabel = productName.isEmpty ? 'this product' : productName;
     final price = _currentPrice.trim();
-    final productLink = Uri(
-      scheme: 'yiadmin.com',
-      host: 'product',
-      path: '/detail',
-      queryParameters: {
-        'productId': arguments.productId.toString(),
-      },
-    ).toString();
+    final productLink = _productDetail?.shareUrl?.trim();
+    if (productLink == null || productLink.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Product sharing is unavailable right now.')),
+      );
+      return;
+    }
     final message = price.isEmpty
         ? 'Check out $productLabel on Yi app:\n$productLink'
-        : 'Check out $productLabel for $price on Yi app:\n$productLink';
+        : 'Check out $productLabel for ₹$price on Yi app:\n$productLink';
 
-    Share.share(
+    await Share.share(
       message,
       subject: productName.isEmpty ? 'Yi product' : productName,
     );
@@ -757,18 +758,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       }
 
       await context.read<CartProvider>().enqueueServerMutation(
-        () => _cartApiService.addItem(
-          sanctumToken: sanctumToken,
-          productId: arguments.productId,
-          fashionVariantId:
-              selectedVariant?.type == ProductDetailVariantType.fashion
-                  ? selectedVariant?.id
-                  : null,
-          otherVariantId: selectedVariant?.type == ProductDetailVariantType.other
-              ? selectedVariant?.id
-              : null,
-        ),
-      );
+            () => _cartApiService.addItem(
+              sanctumToken: sanctumToken,
+              productId: arguments.productId,
+              fashionVariantId:
+                  selectedVariant?.type == ProductDetailVariantType.fashion
+                      ? selectedVariant?.id
+                      : null,
+              otherVariantId:
+                  selectedVariant?.type == ProductDetailVariantType.other
+                      ? selectedVariant?.id
+                      : null,
+            ),
+          );
 
       return true;
     } on DioException catch (exception) {
@@ -891,70 +893,72 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           FutureBuilder<ProductDetailModel>(
             future: _productDetailFuture,
             builder: (context, snapshot) {
-          final detail = snapshot.data ?? _productDetail;
-          final isLoading = snapshot.connectionState == ConnectionState.waiting;
+              final detail = snapshot.data ?? _productDetail;
+              final isLoading =
+                  snapshot.connectionState == ConnectionState.waiting;
 
-          if (isLoading && detail == null) {
-            return const ProductDetailLoading();
-          }
+              if (isLoading && detail == null) {
+                return const ProductDetailLoading();
+              }
 
-          if (snapshot.hasError && detail == null) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Failed to load product'),
-                  TextButton(
-                    onPressed: () {
-                      setState(() {
-                        _productDetailFuture = _fetchProductDetail();
-                      });
-                    },
-                    child: const Text('Retry'),
+              if (snapshot.hasError && detail == null) {
+                return Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Failed to load product'),
+                      TextButton(
+                        onPressed: () {
+                          setState(() {
+                            _productDetailFuture = _fetchProductDetail();
+                          });
+                        },
+                        child: const Text('Retry'),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            );
-          }
+                );
+              }
 
-          return _ProductDetailBody(
-            scrollController: _scrollController,
-            detail: detail,
-            fallbackName: arguments.productName,
-            fallbackPrice: arguments.price,
-            fallbackImageUrl: arguments.imageUrl,
-            fallbackStock: arguments.stock,
-            selectedVariantKey: _selectedVariantKey,
-            onVariantSelected: (variant) {
-              setState(() {
-                _selectedVariantKey = variant.key;
-              });
-            },
-            fashionVariants: detail?.fashionVariants ?? const [],
-            fashionOptions: detail?.fashionOptions ?? const [],
-            otherVariants: detail?.otherVariants ?? const [],
-            similarProducts: detail?.similarProducts ?? const [],
-            showSize: arguments.showSize && (detail?.variants.isEmpty ?? true),
-            availableSizes: _availableSizes,
-            selectedSize: _selectedFallbackSize,
-            onSizeSelected: (size) {
-              setState(() {
-                _selectedFallbackSize = size;
-              });
-            },
-            isLoading: isLoading,
-            isAddingToWishlist: _isAddingToWishlist,
-            isWishlisted: _isWishlisted,
-            onToggleWishlist: _toggleWishlist,
-            onShareProduct: _shareProduct,
-            isMyReview: _isMyReview,
-            onEditReview: _editReview,
-            onDeleteReview: _deleteReview,
-            reviews: _reviews,
-            averageRating: _averageRating,
-            ratingCount: _ratingCount,
-            pendingReviewIds: _pendingReviewIds,
-          );
+              return _ProductDetailBody(
+                scrollController: _scrollController,
+                detail: detail,
+                fallbackName: arguments.productName,
+                fallbackPrice: arguments.price,
+                fallbackImageUrl: arguments.imageUrl,
+                fallbackStock: arguments.stock,
+                selectedVariantKey: _selectedVariantKey,
+                onVariantSelected: (variant) {
+                  setState(() {
+                    _selectedVariantKey = variant.key;
+                  });
+                },
+                fashionVariants: detail?.fashionVariants ?? const [],
+                fashionOptions: detail?.fashionOptions ?? const [],
+                otherVariants: detail?.otherVariants ?? const [],
+                similarProducts: detail?.similarProducts ?? const [],
+                showSize:
+                    arguments.showSize && (detail?.variants.isEmpty ?? true),
+                availableSizes: _availableSizes,
+                selectedSize: _selectedFallbackSize,
+                onSizeSelected: (size) {
+                  setState(() {
+                    _selectedFallbackSize = size;
+                  });
+                },
+                isLoading: isLoading,
+                isAddingToWishlist: _isAddingToWishlist,
+                isWishlisted: _isWishlisted,
+                onToggleWishlist: _toggleWishlist,
+                onShareProduct: _shareProduct,
+                isMyReview: _isMyReview,
+                onEditReview: _editReview,
+                onDeleteReview: _deleteReview,
+                reviews: _reviews,
+                averageRating: _averageRating,
+                ratingCount: _ratingCount,
+                pendingReviewIds: _pendingReviewIds,
+              );
             },
           ),
           ScrollToTopButton(

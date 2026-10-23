@@ -64,7 +64,7 @@ class ProductCardForList extends StatelessWidget {
         width: kFrontPageCardWidth,
         height: kFrontPageCardHeight,
         margin: const EdgeInsets.symmetric(horizontal: 5),
-        padding: const EdgeInsets.all(5),
+        padding: const EdgeInsets.all(6),
         decoration: const BoxDecoration(
           color: Colors.white,
         ),
@@ -100,7 +100,7 @@ class ProductCardForList extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 7),
             Text(
               productName,
               maxLines: 1,
@@ -108,6 +108,7 @@ class ProductCardForList extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
+                fontSize: 13,
               ),
             ),
             const SizedBox(height: 4),
@@ -124,6 +125,7 @@ class ProductCardForList extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
+                      fontSize: 13,
                     ),
                   ),
                 ),
@@ -212,7 +214,7 @@ class _ProductListImage extends StatelessWidget {
         'Assets/Products/${index + 1}.png',
         width: double.infinity,
         height: double.infinity,
-        fit: BoxFit.cover,
+        fit: BoxFit.contain,
       );
     }
 
@@ -220,7 +222,7 @@ class _ProductListImage extends StatelessWidget {
       imageUrl: url,
       width: double.infinity,
       height: double.infinity,
-      fit: BoxFit.cover,
+      fit: BoxFit.contain,
     );
   }
 }

@@ -26,25 +26,25 @@ class CategoryWidget extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: const Color(0xffEEF5FF),
-              borderRadius: BorderRadius.circular(10.0),
-            ),
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: _CategoryImage(imageUrl: category.imageUrl),
-            ),
+          AspectRatio(
+            aspectRatio: 1,
+            child: _CategoryImage(imageUrl: category.imageUrl),
           ),
-          Text(
-            category.categoryName,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              textBaseline: TextBaseline.alphabetic,
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 32,
+            child: Center(
+              child: Text(
+                category.categoryName,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  height: 1.2,
+                ),
+              ),
             ),
           ),
         ],
@@ -71,24 +71,22 @@ class _CategoryImage extends StatelessWidget {
       );
     }
 
-    return SizedBox.expand(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(10.0),
-        child: Image.network(
-          url,
-          width: double.infinity,
-          height: double.infinity,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) {
-            return const Center(
-              child: Icon(
-                Icons.category_outlined,
-                color: Colors.grey,
-                size: 34,
-              ),
-            );
-          },
-        ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Image.network(
+        url,
+        width: double.infinity,
+        height: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return const Center(
+            child: Icon(
+              Icons.category_outlined,
+              color: Colors.grey,
+              size: 34,
+            ),
+          );
+        },
       ),
     );
   }

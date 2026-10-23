@@ -79,20 +79,19 @@ class _HomeScreenCateogoryWidgetState extends State<HomeScreenCateogoryWidget> {
         }
 
         final maxItems = widget.maxItems;
-        final visibleCategories = maxItems == null
-            ? categories
-            : categories.take(maxItems).toList();
+        final visibleCategories =
+            maxItems == null ? categories : categories.take(maxItems).toList();
         final hasMoreCategories =
             maxItems != null && categories.length > maxItems;
 
         final grid = SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           sliver: SliverGrid(
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 4,
-              mainAxisSpacing: 8.0,
-              crossAxisSpacing: 8.0,
-              childAspectRatio: 0.65,
+              mainAxisSpacing: 12.0,
+              crossAxisSpacing: 10.0,
+              childAspectRatio: 0.62,
             ),
             delegate: SliverChildBuilderDelegate(
               (BuildContext context, int index) =>
@@ -108,29 +107,29 @@ class _HomeScreenCateogoryWidgetState extends State<HomeScreenCateogoryWidget> {
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                 child: Row(
                   children: [
                     const Text(
                       'Categories',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        fontSize: 22,
+                        fontSize: 20,
                       ),
                     ),
                     const Spacer(),
                     if (hasMoreCategories)
                       Material(
                         color: Colors.black,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(16),
                         child: InkWell(
                           onTap: widget.onSeeAll,
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(16),
                           child: Container(
-                            height: 36,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            height: 32,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: BorderRadius.circular(16),
                               border: Border.all(
                                 color: const Color(0xFF2B2B2B),
                               ),
@@ -155,11 +154,11 @@ class _HomeScreenCateogoryWidgetState extends State<HomeScreenCateogoryWidget> {
                                         fontWeight: FontWeight.w700,
                                       ),
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 4),
                                 const Icon(
                                   Icons.arrow_forward_rounded,
                                   color: Colors.white,
-                                  size: 16,
+                                  size: 14,
                                 ),
                               ],
                             ),

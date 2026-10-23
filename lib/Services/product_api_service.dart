@@ -27,7 +27,8 @@ class ProductApiService {
           if (brandId != null && brandId > 0) 'brand_id': brandId,
         },
         options: _jsonOptions(),
-      )).data,
+      ))
+          .data,
     );
     final productsData = responseData is Map ? responseData['data'] : null;
 
@@ -51,7 +52,8 @@ class ProductApiService {
       fetch: () async => (await _dio.get(
         '${AuthApiService.apiBaseUrl}/subcategories/$subCategoryId/brands',
         options: _jsonOptions(),
-      )).data,
+      ))
+          .data,
     );
     final brandsData = responseData is Map ? responseData['data'] : null;
 
@@ -78,7 +80,8 @@ class ProductApiService {
         '${AuthApiService.apiBaseUrl}/search_products',
         queryParameters: {'search': search},
         options: _jsonOptions(),
-      )).data,
+      ))
+          .data,
     );
     return _readProducts(responseData);
   }
@@ -91,7 +94,8 @@ class ProductApiService {
         '${AuthApiService.apiBaseUrl}/products-sort',
         queryParameters: {'sort_by': sortBy},
         options: _jsonOptions(),
-      )).data,
+      ))
+          .data,
     );
     return _readProducts(responseData);
   }
@@ -103,7 +107,8 @@ class ProductApiService {
       fetch: () async => (await _dio.get(
         '${AuthApiService.apiBaseUrl}/products/$productId',
         options: _jsonOptions(),
-      )).data,
+      ))
+          .data,
     );
     final productData = responseData is Map ? responseData['data'] : null;
 

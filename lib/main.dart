@@ -14,6 +14,11 @@ import 'package:yi_app/navigation_observer.dart';
 import 'package:yi_app/app_theme.dart';
 import 'package:yi_app/firebase_options.dart';
 import 'package:yi_app/route_generator.dart';
+import 'package:yi_app/Models/product_detail_arguments.dart';
+import 'package:yi_app/product_deep_link.dart';
+
+final Set<String> _handledProductLinks = <String>{};
+const _productLinkChannel = MethodChannel('com.example.yi_app/product_links');
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,9 +46,18 @@ void main() async {
 
   final authTokenStorage = AuthTokenStorage();
   final savedSanctumToken = await authTokenStorage.readSanctumToken();
-  final launchRoute = _deepLinkLaunchRoute(
-    WidgetsBinding.instance.platformDispatcher.defaultRouteName,
-  );
+  Uri? initialProductLink;
+  try {
+    final initialLink =
+        await _productLinkChannel.invokeMethod<String>('getInitialLink');
+    initialProductLink = Uri.tryParse(initialLink ?? '');
+  } catch (exception) {
+    debugPrint('Initial product link failed: $exception');
+  }
+  final launchRoute = productRouteFromUri(initialProductLink ?? Uri()) ??
+      _deepLinkLaunchRoute(
+        WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+      );
   var initialRoute = '/login';
 
   if (savedSanctumToken != null && savedSanctumToken.isNotEmpty) {
@@ -55,7 +69,27 @@ void main() async {
   }
 
   runApp(MainApp(initialRoute: initialRoute));
+  _productLinkChannel.setMethodCallHandler(_handleProductLinkCall);
   unawaited(_completeStartup(savedSanctumToken));
+}
+
+Future<void> _handleProductLinkCall(MethodCall call) async {
+  if (call.method != 'onProductLink' || call.arguments is! String) return;
+
+  final uri = Uri.tryParse(call.arguments as String);
+  if (uri != null) _openProductLink(uri);
+}
+
+void _openProductLink(Uri uri) {
+  final productId = productIdFromUri(uri);
+  if (productId == null || !_handledProductLinks.add(uri.toString())) return;
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    NotificationService.instance.navigatorKey.currentState?.pushNamed(
+      '/product/detail',
+      arguments: ProductDetailArguments(productId: productId),
+    );
+  });
 }
 
 Future<void> _completeStartup(String? savedSanctumToken) async {
@@ -111,20 +145,7 @@ void _redirectToLogin() {
 
 String? _deepLinkLaunchRoute(String routeName) {
   final uri = Uri.tryParse(routeName);
-  if (uri == null) return null;
-
-  final isYiProductLink =
-      uri.scheme == 'yi' && uri.host == 'product' && uri.path == '/detail';
-  final isInternalProductRoute =
-      uri.scheme.isEmpty && uri.path == '/product/detail';
-  if (!isYiProductLink && !isInternalProductRoute) return null;
-
-  final productId = uri.queryParameters['productId'] ??
-      uri.queryParameters['product_id'] ??
-      uri.queryParameters['id'];
-  if (int.tryParse(productId ?? '') == null) return null;
-
-  return routeName;
+  return uri == null ? null : productRouteFromUri(uri);
 }
 
 class MainApp extends StatefulWidget {

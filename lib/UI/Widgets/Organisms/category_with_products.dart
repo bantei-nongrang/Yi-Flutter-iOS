@@ -84,7 +84,7 @@ class _CatgorywithProductsState extends State<CatgorywithProducts> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.all(8.0),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: Row(
                   children: [
                     Expanded(
@@ -92,7 +92,7 @@ class _CatgorywithProductsState extends State<CatgorywithProducts> {
                         widget.title!,
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
-                          fontSize: 22,
+                          fontSize: 20,
                         ),
                       ),
                     ),
@@ -100,17 +100,17 @@ class _CatgorywithProductsState extends State<CatgorywithProducts> {
                         widget.onViewAll != null)
                       Material(
                         color: Colors.black,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(16),
                         child: InkWell(
                           onTap: widget.onViewAll,
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(16),
                           child: Container(
-                            height: 36,
+                            height: 32,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
+                              horizontal: 12,
                             ),
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: BorderRadius.circular(16),
                               border: Border.all(
                                 color: const Color(0xFF2B2B2B),
                               ),
@@ -135,11 +135,11 @@ class _CatgorywithProductsState extends State<CatgorywithProducts> {
                                         fontWeight: FontWeight.w700,
                                       ),
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 4),
                                 const Icon(
                                   Icons.arrow_forward_rounded,
                                   color: Colors.white,
-                                  size: 16,
+                                  size: 14,
                                 ),
                               ],
                             ),
@@ -157,7 +157,7 @@ class _CatgorywithProductsState extends State<CatgorywithProducts> {
                   itemCount: products.length > widget.maxProducts
                       ? widget.maxProducts
                       : products.length,
-                  padding: EdgeInsets.zero,
+                  padding: const EdgeInsets.symmetric(horizontal: 11),
                   shrinkWrap: true,
                   physics: const BouncingScrollPhysics(),
                   scrollDirection: Axis.horizontal,

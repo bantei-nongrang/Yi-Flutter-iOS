@@ -4,6 +4,7 @@ import 'package:yi_app/Models/cart_screen_arguments.dart';
 import 'package:yi_app/Models/product_detail_arguments.dart';
 import 'package:yi_app/Models/products_route_arguments.dart';
 import 'package:yi_app/Models/user_address.dart';
+import 'package:yi_app/product_deep_link.dart';
 import 'package:yi_app/Screens/Auth/login_screen.dart';
 import 'package:yi_app/Screens/Auth/name_entry_screen.dart';
 import 'package:yi_app/Screens/Auth/otp_verification_screen.dart';
@@ -26,6 +27,7 @@ import 'package:yi_app/Screens/product_detail_screen.dart';
 import 'package:yi_app/Screens/product_search_screen.dart';
 import 'package:yi_app/Screens/products_screen.dart';
 import 'package:yi_app/Screens/profile_screen.dart';
+import 'package:yi_app/Screens/suggestion_box_screen.dart';
 import 'package:yi_app/Screens/user_address_screen.dart';
 import 'package:yi_app/Screens/user_cart_screen.dart';
 import 'package:yi_app/Screens/user_orders_screen.dart';
@@ -198,6 +200,11 @@ class AppRouter {
         return ScalePageRoute(
           builder: (_) => const ProfileScreen(),
         );
+      case '/suggestion-box':
+        return ScalePageRoute(
+          builder: (_) => const SuggestionBoxScreen(),
+          animationDirection: AnimationDirection.rightToLeft,
+        );
       case '/user/address':
         return ScalePageRoute(
           builder: (_) => UserAddressScreen(
@@ -255,25 +262,7 @@ class AppRouter {
     if (routeName == null || routeName.isEmpty) return null;
 
     final uri = Uri.tryParse(routeName);
-    if (uri == null) return null;
-
-    final isProductDetailRoute =
-        uri.path == '/product/detail' || uri.path == '/detail';
-    final isYiProductLink = uri.scheme == 'yi' && uri.host == 'product';
-    final isInternalProductRoute =
-        uri.scheme.isEmpty && uri.path == '/product/detail';
-
-    if (!isProductDetailRoute ||
-        (!isYiProductLink && !isInternalProductRoute)) {
-      return null;
-    }
-
-    final rawProductId = uri.queryParameters['productId'] ??
-        uri.queryParameters['product_id'] ??
-        uri.queryParameters['id'];
-    final productId = int.tryParse(rawProductId ?? '');
-
-    return productId != null && productId > 0 ? productId : null;
+    return uri == null ? null : productIdFromUri(uri);
   }
 }
 

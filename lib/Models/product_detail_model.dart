@@ -24,6 +24,7 @@ class ProductDetailModel {
     required this.reviews,
     required this.similarProducts,
     this.stock,
+    this.shareUrl,
   });
 
   final int id;
@@ -47,6 +48,7 @@ class ProductDetailModel {
   final List<ProductReviewModel> reviews;
   final List<ProductListItemModel> similarProducts;
   final int? stock;
+  final String? shareUrl;
 
   List<ProductDetailVariantModel> get variants => [
         ...fashionVariants,
@@ -175,6 +177,7 @@ class ProductDetailModel {
         json['similar_products'] ?? json['similarProducts'],
       ),
       stock: primaryVariant?.stock ?? _readStock(json),
+      shareUrl: _readOptionalText(json['share_url'] ?? json['shareUrl']),
     );
   }
 }
@@ -286,6 +289,11 @@ int? _readStock(Map<dynamic, dynamic> json) {
   return null;
 }
 
+String? _readOptionalText(dynamic value) {
+  final text = value?.toString().trim();
+  return text == null || text.isEmpty ? null : text;
+}
+
 List<ProductReviewModel> _readReviews(dynamic rawReviews) {
   if (rawReviews is! List) return const [];
 
@@ -379,8 +387,9 @@ class ProductDetailVariantModel {
     return ProductDetailVariantModel(
       id: variantId,
       type: type,
-      variantName:
-          json['variant_name']?.toString() ?? json['variantName']?.toString() ?? '',
+      variantName: json['variant_name']?.toString() ??
+          json['variantName']?.toString() ??
+          '',
       size: json['size']?.toString() ?? '',
       color: json['color']?.toString() ?? json['colour']?.toString() ?? '',
       unitValue: json['unit_value']?.toString() ?? '',

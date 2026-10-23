@@ -6,7 +6,6 @@ import 'package:yi_app/Services/auth_api_service.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/app_colors.dart';
 
-import '../UI/Widgets/Atoms/list_tile.dart';
 import '../UI/Widgets/Organisms/cupertino_logout_dialog.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -201,6 +200,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return _buildModernProfile(context);
+  }
+
+    /* Legacy profile layout retained below for reference.
     return Scaffold(
       appBar: AppBar(
         leadingWidth: 25,
@@ -267,6 +270,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             customListTile(
+              icon: Icons.lightbulb_outline,
+              title: 'Suggestion Box',
+              callback: () {
+                Navigator.of(context).pushNamed('/suggestion-box');
+              },
+            ),
+            customListTile(
               icon: Icons.share,
               title: 'Share the app',
               callback: () {
@@ -326,6 +336,274 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+    */
+  Widget _buildModernProfile(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.greyWhiteColor,
+      appBar: AppBar(
+        backgroundColor: AppColors.greyWhiteColor,
+        surfaceTintColor: AppColors.greyWhiteColor,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leadingWidth: 25,
+        title: const Text('Profile'),
+      ),
+      body: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'My Account',
+              style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 14),
+            _ModernProfileHeader(
+              isLoading: _isLoadingProfile,
+              name: _userName,
+              phone: _userPhone,
+              onEdit: _isLoadingProfile || _isUpdatingProfile
+                  ? null
+                  : _showEditProfileDialog,
+            ),
+            const SizedBox(height: 24),
+            _ProfileSection(
+              title: 'YOUR INFORMATION',
+              children: [
+                _ProfileMenuRow(
+                  icon: Icons.person_outline_rounded,
+                  title: _isUpdatingProfile ? 'Saving Profile...' : 'Edit Profile',
+                  subtitle: 'Update your name and email',
+                  onTap: _isLoadingProfile || _isUpdatingProfile
+                      ? null
+                      : _showEditProfileDialog,
+                ),
+                _ProfileMenuRow(
+                  icon: Icons.inventory_2_outlined,
+                  title: 'My Orders',
+                  subtitle: 'View and manage your orders',
+                  onTap: () => Navigator.of(context).pushNamed('/orders'),
+                ),
+                _ProfileMenuRow(
+                  icon: Icons.location_on_outlined,
+                  title: 'Address Book',
+                  subtitle: 'Manage saved delivery addresses',
+                  showDivider: false,
+                  onTap: () => Navigator.of(context).pushNamed('/user/address'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+            _ProfileSection(
+              title: 'OTHERS',
+              children: [
+                _ProfileMenuRow(
+                  icon: Icons.lightbulb_outline_rounded,
+                  title: 'Suggestion Box',
+                  subtitle: 'Share an idea with us',
+                  onTap: () => Navigator.of(context).pushNamed('/suggestion-box'),
+                ),
+                _ProfileMenuRow(
+                  icon: Icons.ios_share_outlined,
+                  title: 'Share the app',
+                  subtitle: 'Invite friends to Shop Yi',
+                  onTap: () => Share.share('YÃ app', subject: 'YÃ Grocery App'),
+                ),
+                _ProfileMenuRow(
+                  icon: Icons.info_outline_rounded,
+                  title: 'About Us',
+                  subtitle: 'Learn more about Shop Yi',
+                  onTap: () => Navigator.of(context).pushNamed('/app/about'),
+                ),
+                _ProfileMenuRow(
+                  icon: Icons.description_outlined,
+                  title: 'Terms and Conditions',
+                  subtitle: 'Read our terms of service',
+                  onTap: () => Navigator.of(context).pushNamed('/app/terms'),
+                ),
+                _ProfileMenuRow(
+                  icon: Icons.quiz_outlined,
+                  title: 'FAQ',
+                  subtitle: 'Answers to common questions',
+                  onTap: () => Navigator.of(context).pushNamed('/app/faq'),
+                ),
+                _ProfileMenuRow(
+                  icon: Icons.assignment_return_outlined,
+                  title: 'Return Policy',
+                  subtitle: 'View our return policy',
+                  onTap: () => Navigator.of(context).pushNamed('/app/return-policy'),
+                ),
+                _ProfileMenuRow(
+                  icon: Icons.support_agent_outlined,
+                  title: 'Help & Support',
+                  subtitle: 'Get help with your account',
+                  onTap: () => Navigator.of(context).pushNamed('/app/help-support'),
+                ),
+                _ProfileMenuRow(
+                  icon: Icons.logout_rounded,
+                  title: 'Log out',
+                  subtitle: 'Sign out of your account',
+                  showDivider: false,
+                  onTap: () => showCupertinoDialog(
+                    context: context,
+                    builder: (_) => const CupertinoLogoutDialog(),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ModernProfileHeader extends StatelessWidget {
+  const _ModernProfileHeader({
+    required this.isLoading,
+    required this.name,
+    required this.phone,
+    required this.onEdit,
+  });
+
+  final bool isLoading;
+  final String name;
+  final String phone;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final displayName = isLoading
+        ? 'Loading profile...'
+        : (name.trim().isEmpty ? 'User' : name.trim());
+    final displayPhone = isLoading
+        ? 'Please wait'
+        : (phone.trim().isEmpty ? 'Phone number unavailable' : phone.trim());
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: _profileCardDecoration(),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: const Color(0xffEEF0F2),
+            child: Icon(Icons.person_outline_rounded, size: 30, color: Colors.grey.shade800),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(displayPhone, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: Colors.grey.shade600, fontWeight: FontWeight.w500)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          OutlinedButton(
+            onPressed: onEdit,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.black,
+              side: BorderSide(color: Colors.grey.shade300),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              minimumSize: const Size(0, 34),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+            child: const Text('Edit'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileSection extends StatelessWidget {
+  const _ProfileSection({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 9),
+          child: Text(title, style: TextStyle(fontSize: 12, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: Colors.grey.shade600)),
+        ),
+        Container(
+          decoration: _profileCardDecoration(),
+          child: Column(children: children),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProfileMenuRow extends StatelessWidget {
+  const _ProfileMenuRow({required this.icon, required this.title, required this.subtitle, required this.onTap, this.showDivider = true});
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+  final bool showDivider;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: const BoxDecoration(color: Color(0xffF1F2F3), shape: BoxShape.circle),
+                    child: Icon(icon, size: 19, color: Color(0xff353535)),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 2),
+                        Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontWeight: FontWeight.w500)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.chevron_right_rounded, color: Colors.grey.shade600, size: 22),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (showDivider) Padding(padding: const EdgeInsets.only(left: 67), child: Divider(height: 1, color: Colors.grey.shade200)),
+      ],
+    );
+  }
+}
+
+BoxDecoration _profileCardDecoration() {
+  return BoxDecoration(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(20),
+    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.035), blurRadius: 14, offset: const Offset(0, 6))],
+  );
 }
 
 class _ProfileAccountHeader extends StatelessWidget {

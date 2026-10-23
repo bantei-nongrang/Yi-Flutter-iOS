@@ -14,6 +14,8 @@ class HomeScreenCarousel extends StatefulWidget {
 }
 
 class _HomeScreenCarouselState extends State<HomeScreenCarousel> {
+  static const _bannerAspectRatio = 16 / 8.8;
+  static const _bannerRadius = 18.0;
   final CarouselApiService _carouselApiService = CarouselApiService();
   late final Future<List<CarouselModel>> _carouselsFuture;
   final PageController _pageController = PageController();
@@ -52,9 +54,12 @@ class _HomeScreenCarouselState extends State<HomeScreenCarousel> {
 
   @override
   Widget build(BuildContext context) {
+    final bannerHeight =
+        (MediaQuery.sizeOf(context).width - 32) / _bannerAspectRatio;
+
     return SliverToBoxAdapter(
       child: SizedBox(
-        height: 220,
+        height: bannerHeight + 26,
         child: FutureBuilder<List<CarouselModel>>(
           future: _carouselsFuture,
           builder: (context, snapshot) {
@@ -71,56 +76,95 @@ class _HomeScreenCarouselState extends State<HomeScreenCarousel> {
 
             _startAutoScroll(carousels.length);
 
-            return PageView.builder(
-              controller: _pageController,
-              itemCount: carousels.length,
-              onPageChanged: (index) {
-                _currentPage = index;
-              },
-              itemBuilder: (BuildContext context, int index) {
-                final carousel = carousels[index];
+            return Column(
+              children: [
+                SizedBox(
+                  height: bannerHeight,
+                  child: PageView.builder(
+                    controller: _pageController,
+                    itemCount: carousels.length,
+                    onPageChanged: (index) {
+                      setState(() => _currentPage = index);
+                    },
+                    itemBuilder: (BuildContext context, int index) {
+                      final carousel = carousels[index];
 
-                return Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Material(
-                    color: const Color(0xffEEF5FF),
-                    borderRadius: BorderRadius.circular(10.0),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: carousel.categoryId <= 0
-                          ? null
-                          : () {
-                              Navigator.of(context).pushNamed(
-                                '/products',
-                                arguments: ProductsRouteArguments(
-                                  categoryId: carousel.categoryId,
-                                  categoryName: carousel.title,
-                                ),
-                              );
-                            },
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.network(
-                            carousel.imageUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return const Center(
-                                child: Icon(
-                                  Icons.image_not_supported_outlined,
-                                  size: 42,
-                                  color: Colors.grey,
-                                ),
-                              );
-                            },
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(_bannerRadius),
+                            border: Border.all(
+                              color: const Color(0xffEEEEEE),
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x12000000),
+                                blurRadius: 14,
+                                offset: Offset(0, 5),
+                              ),
+                            ],
                           ),
-                        ],
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(_bannerRadius),
+                            child: Material(
+                              color: const Color(0xffF7F8FA),
+                              child: InkWell(
+                                onTap: carousel.categoryId <= 0
+                                    ? null
+                                    : () {
+                                        Navigator.of(context).pushNamed(
+                                          '/products',
+                                          arguments: ProductsRouteArguments(
+                                            categoryId: carousel.categoryId,
+                                            categoryName: carousel.title,
+                                          ),
+                                        );
+                                      },
+                                child: Image.network(
+                                  carousel.imageUrl,
+                                  fit: BoxFit.contain,
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return const Center(
+                                      child: Icon(
+                                        Icons.image_not_supported_outlined,
+                                        size: 42,
+                                        color: Colors.grey,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(
+                    carousels.length,
+                    (index) => AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOut,
+                      width: index == _currentPage ? 16 : 6,
+                      height: 6,
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      decoration: BoxDecoration(
+                        color: index == _currentPage
+                            ? const Color(0xff1B5E20)
+                            : const Color(0xffD6D6D6),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                     ),
                   ),
-                );
-              },
+                ),
+              ],
             );
           },
         ),

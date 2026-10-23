@@ -236,23 +236,22 @@ class _OrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final itemLabel = '${order.productCount} item'
-        '${order.productCount == 1 ? '' : 's'}';
+    final orderDate = order.orderDate ?? order.deliveredDate;
 
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.035),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -266,48 +265,50 @@ class _OrderCard extends StatelessWidget {
                     math.max(0, order.productImages.length - 4),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (order.orderStatus != null &&
+                          order.orderStatus!.trim().isNotEmpty)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: _OrderStatusBadge(
+                            label: order.orderStatus!.trim(),
+                          ),
+                        ),
+                      if (order.orderStatus != null &&
+                          order.orderStatus!.trim().isNotEmpty)
+                        const SizedBox(height: 5),
                       Text(
                         'Order #${order.orderNo}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          height: 1.2,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 5),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          _MetaChip(label: itemLabel),
-                          if (order.paymentStatus != null &&
-                              order.paymentStatus!.trim().isNotEmpty)
-                            _PaymentStatusChip(
-                              label: order.paymentStatus!.trim(),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '$appCurrencySybmbol${order.totalAmount}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      if (order.deliveredDate != null &&
-                          order.deliveredDate!.isNotEmpty) ...[
-                        const SizedBox(height: 3),
+                      if (orderDate != null && orderDate.trim().isNotEmpty) ...[
+                        const SizedBox(height: 5),
                         Text(
-                          'Delivered on ${order.deliveredDate}',
+                          _orderDateLabel(orderDate),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: Colors.grey.shade600,
                             fontSize: 12,
+                            fontWeight: FontWeight.w500,
                           ),
+                        ),
+                      ],
+                      if (order.productImages.length > 1) ...[
+                        const SizedBox(height: 9),
+                        _ProductThumbnailRow(
+                          imageUrls: order.productImages,
+                          remainingProducts: order.remainingProducts,
                         ),
                       ],
                     ],
@@ -315,21 +316,57 @@ class _OrderCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
+            _OrderInfoPanel(order: order),
+            const SizedBox(height: 14),
             Divider(color: Colors.grey.shade200, height: 1),
-            const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => onOpen(order.orderId),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.primaryColor,
-                  visualDensity: VisualDensity.compact,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Total Amount',
+                        style: TextStyle(
+                          color: Colors.grey.shade600,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$appCurrencySybmbol${order.totalAmount}',
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: const Text('View Order'),
-              ),
+                const SizedBox(width: 12),
+                FilledButton.icon(
+                  onPressed: () => onOpen(order.orderId),
+                  icon: const Icon(Icons.arrow_forward_rounded, size: 17),
+                  label: const Text('View Order'),
+                  style: FilledButton.styleFrom(
+                    foregroundColor: const Color(0xffB95B16),
+                    backgroundColor: const Color(0xffFFF0E5),
+                    elevation: 0,
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -351,11 +388,11 @@ class _OrderPreviewImages extends StatelessWidget {
   Widget build(BuildContext context) {
     if (imageUrls.isEmpty) {
       return Container(
-        height: 64,
-        width: 64,
+        height: 68,
+        width: 68,
         decoration: BoxDecoration(
           color: AppColors.greyWhiteColor,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: const Icon(Icons.inventory_2_outlined),
       );
@@ -364,10 +401,10 @@ class _OrderPreviewImages extends StatelessWidget {
     final visibleImages = imageUrls.take(4).toList();
 
     return SizedBox(
-      height: 64,
-      width: 64,
+      height: 68,
+      width: 68,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -382,24 +419,24 @@ class _OrderPreviewImages extends StatelessWidget {
               Positioned(
                 top: 0,
                 right: 0,
-                width: 30,
-                height: 30,
+                width: 32,
+                height: 32,
                 child: _PreviewTile(imageUrl: visibleImages[1]),
               ),
             if (visibleImages.length > 2)
               Positioned(
                 bottom: 0,
                 left: 0,
-                width: 30,
-                height: 30,
+                width: 32,
+                height: 32,
                 child: _PreviewTile(imageUrl: visibleImages[2]),
               ),
             if (visibleImages.length > 3)
               Positioned(
                 bottom: 0,
                 right: 0,
-                width: 30,
-                height: 30,
+                width: 32,
+                height: 32,
                 child: _PreviewTile(
                   imageUrl: visibleImages[3],
                   overflowCount: overflowCount,
@@ -524,6 +561,244 @@ class _PaymentStatusChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+  }
+}
+
+class _OrderStatusBadge extends StatelessWidget {
+  const _OrderStatusBadge({required this.label});
+
+  final String label;
+
+  Color get _color {
+    switch (label.toLowerCase()) {
+      case 'completed':
+      case 'delivered':
+        return const Color(0xff23815A);
+      case 'cancelled':
+        return const Color(0xffC2414E);
+      case 'partial':
+        return const Color(0xffC96A20);
+      case 'pending':
+        return const Color(0xffAA7612);
+      default:
+        return Colors.grey.shade700;
+    }
+  }
+
+  IconData get _icon {
+    switch (label.toLowerCase()) {
+      case 'completed':
+      case 'delivered':
+        return Icons.check_circle_outline;
+      case 'cancelled':
+        return Icons.cancel_outlined;
+      case 'partial':
+        return Icons.pending_outlined;
+      case 'pending':
+        return Icons.schedule_outlined;
+      default:
+        return Icons.receipt_long_outlined;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _color;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(50),
+        border: Border.all(color: color.withOpacity(0.18)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(_icon, size: 13, color: color),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 11.5,
+              height: 1,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _orderDateLabel(String value) {
+  final parsedDate = DateTime.tryParse(value);
+  if (parsedDate == null) return 'Order date: $value';
+
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return 'Order date: ${parsedDate.day} ${months[parsedDate.month - 1]} ${parsedDate.year}';
+}
+
+String _paymentMethodLabel(OrderListItemModel order) {
+  final value = (order.paymentMethod ?? order.paymentStatus ?? '').trim();
+  final normalized = value.toLowerCase();
+
+  if (normalized.contains('cod') || normalized.contains('cash on delivery')) {
+    return 'Cash on Delivery';
+  }
+  if (normalized.contains('razorpay')) return 'Paid by Razorpay';
+  return value.isEmpty ? 'Payment pending' : value;
+}
+
+IconData _paymentIcon(OrderListItemModel order) {
+  final value = (order.paymentMethod ?? order.paymentStatus ?? '').toLowerCase();
+  if (value.contains('cod') || value.contains('cash')) {
+    return Icons.payments_outlined;
+  }
+  return Icons.account_balance_wallet_outlined;
+}
+
+class _ProductThumbnailRow extends StatelessWidget {
+  const _ProductThumbnailRow({
+    required this.imageUrls,
+    required this.remainingProducts,
+  });
+
+  final List<String> imageUrls;
+  final int remainingProducts;
+
+  @override
+  Widget build(BuildContext context) {
+    final thumbnails = imageUrls.skip(1).take(4).toList();
+    final extraCount = math.max(
+      remainingProducts,
+      math.max(0, imageUrls.length - 5),
+    );
+
+    return SizedBox(
+      height: 32,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: thumbnails.length + (extraCount > 0 ? 1 : 0),
+        separatorBuilder: (_, __) => const SizedBox(width: 7),
+        itemBuilder: (context, index) {
+          if (index == thumbnails.length) {
+            return Container(
+              width: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0xffFFF0E5),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Text(
+                '+$extraCount',
+                style: const TextStyle(
+                  color: Color(0xffB95B16),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            );
+          }
+
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(9),
+            child: SizedBox(
+              width: 32,
+              child: _PreviewTile(
+                imageUrl: thumbnails[index],
+                backgroundColor: AppColors.greyWhiteColor,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _OrderInfoPanel extends StatelessWidget {
+  const _OrderInfoPanel({required this.order});
+
+  final OrderListItemModel order;
+
+  @override
+  Widget build(BuildContext context) {
+    final itemLabel = '${order.productCount} item'
+        '${order.productCount == 1 ? '' : 's'}';
+    final paymentLabel = _paymentMethodLabel(order);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xffF6F7F9),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _OrderInfoItem(
+              icon: Icons.inventory_2_outlined,
+              label: itemLabel,
+            ),
+          ),
+          Container(width: 1, height: 24, color: Colors.grey.shade300),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 11),
+              child: _OrderInfoItem(
+                icon: _paymentIcon(order),
+                label: paymentLabel,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OrderInfoItem extends StatelessWidget {
+  const _OrderInfoItem({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 17, color: Colors.grey.shade700),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.grey.shade800,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

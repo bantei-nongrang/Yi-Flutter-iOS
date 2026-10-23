@@ -12,8 +12,8 @@ double productImageHeightForWidth(double width) {
 }
 
 /// Front-page horizontal product list display sizes.
-const double kFrontPageCardWidth = 130;
-const double kFrontPageImageWidth = 120;
-const double kFrontPageImageHeight =
-    kFrontPageImageWidth * (kLaravelProductImageHeight / kLaravelProductImageWidth);
-const double kFrontPageCardHeight = 252;
+const double kFrontPageCardWidth = 144;
+const double kFrontPageImageWidth = 132;
+const double kFrontPageImageHeight = kFrontPageImageWidth *
+    (kLaravelProductImageHeight / kLaravelProductImageWidth);
+const double kFrontPageCardHeight = 270;
