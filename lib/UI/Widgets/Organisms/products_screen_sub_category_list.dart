@@ -1,56 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:yi_app/Models/sub_category_model.dart';
-import 'package:yi_app/Services/sub_category_api_service.dart';
 
 import '../../../app_colors.dart';
 import '../Atoms/app_loading.dart';
 
-class SubCategoryList extends StatefulWidget {
+class SubCategoryList extends StatelessWidget {
   const SubCategoryList({
     super.key,
     required this.categoryId,
     required this.onSubCategorySelected,
+    required this.subCategoriesFuture,
+    required this.onRetry,
+    this.selectedSubCategoryId,
   });
 
   final int categoryId;
   final ValueChanged<SubCategoryModel> onSubCategorySelected;
 
-  @override
-  State<SubCategoryList> createState() => _SubCategoryListState();
-}
-
-class _SubCategoryListState extends State<SubCategoryList> {
-  final SubCategoryApiService _subCategoryApiService = SubCategoryApiService();
-  late Future<List<SubCategoryModel>> _subCategoriesFuture;
-  int _selectedIndex = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _subCategoriesFuture =
-        _subCategoryApiService.fetchSubCategories(widget.categoryId);
-  }
-
-  @override
-  void didUpdateWidget(covariant SubCategoryList oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.categoryId != widget.categoryId) {
-      _selectedIndex = 0;
-      _subCategoriesFuture =
-          _subCategoryApiService.fetchSubCategories(widget.categoryId);
-    }
-  }
-
-  void _retry() {
-    setState(() {
-      _subCategoriesFuture =
-          _subCategoryApiService.fetchSubCategories(widget.categoryId);
-    });
-  }
+  final Future<List<SubCategoryModel>>? subCategoriesFuture;
+  final VoidCallback onRetry;
+  final int? selectedSubCategoryId;
 
   @override
   Widget build(BuildContext context) {
-    if (widget.categoryId <= 0) {
+    if (categoryId <= 0) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(8),
@@ -63,7 +36,7 @@ class _SubCategoryListState extends State<SubCategoryList> {
     }
 
     return FutureBuilder<List<SubCategoryModel>>(
-      future: _subCategoriesFuture,
+      future: subCategoriesFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Padding(
@@ -99,7 +72,7 @@ class _SubCategoryListState extends State<SubCategoryList> {
                     textAlign: TextAlign.center,
                   ),
                   TextButton(
-                    onPressed: _retry,
+                    onPressed: onRetry,
                     child: const Text('Retry'),
                   ),
                 ],
@@ -121,13 +94,6 @@ class _SubCategoryListState extends State<SubCategoryList> {
           );
         }
 
-        if (_selectedIndex < subCategories.length) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            widget.onSubCategorySelected(subCategories[_selectedIndex]);
-          });
-        }
-
         return ListView.builder(
           shrinkWrap: true,
           physics: const BouncingScrollPhysics(),
@@ -137,15 +103,10 @@ class _SubCategoryListState extends State<SubCategoryList> {
             }
 
             final subCategory = subCategories[index];
-            final isSelected = index == _selectedIndex;
+            final isSelected = subCategory.id == selectedSubCategoryId;
 
             return InkWell(
-              onTap: () {
-                setState(() {
-                  _selectedIndex = index;
-                });
-                widget.onSubCategorySelected(subCategory);
-              },
+              onTap: () => onSubCategorySelected(subCategory),
               child: Container(
                 margin: const EdgeInsets.symmetric(vertical: 10),
                 decoration: BoxDecoration(

@@ -159,20 +159,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               _retry();
               await _ordersFuture;
             },
-            child: ListView.separated(
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
-              itemCount: orders.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 10),
-              itemBuilder: (context, index) {
-                return _OrderCard(
-                  order: orders[index],
-                  onOpen: _openOrderDetail,
-                );
-              },
-            ),
+            child: OrderHistoryList(orders: orders, onOpen: _openOrderDetail),
           );
         },
       ),
@@ -225,149 +212,212 @@ class _EmptyOrdersState extends StatelessWidget {
   }
 }
 
-class _OrderCard extends StatelessWidget {
-  const _OrderCard({
-    required this.order,
-    required this.onOpen,
-  });
+/// The viewport determines the compact card height; content can grow for
+/// accessibility rather than being clipped to a fixed list extent.
+class OrderHistoryList extends StatelessWidget {
+  const OrderHistoryList(
+      {super.key, required this.orders, required this.onOpen});
 
-  final OrderListItemModel order;
+  final List<OrderListItemModel> orders;
   final ValueChanged<int> onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final orderDate = order.orderDate ?? order.deliveredDate;
+    return SafeArea(
+      top: false,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final cardHeight =
+              math.max(0.0, (constraints.maxHeight - 24 - 3 * 8) / 4);
+          return ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            padding: const EdgeInsets.all(12),
+            itemCount: orders.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (context, index) => _OrderCard(
+              order: orders[index],
+              onOpen: onOpen,
+              minHeight: cardHeight,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _OrderCard extends StatelessWidget {
+  const _OrderCard({
+    required this.order,
+    required this.onOpen,
+    required this.minHeight,
+  });
+
+  final OrderListItemModel order;
+  final ValueChanged<int> onOpen;
+  final double minHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 16;
+    final status = order.orderStatus?.trim();
+    final heading = Text(
+      '#${order.orderNo}',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+          fontSize: 14, height: 1.2, fontWeight: FontWeight.w600),
+    );
+    final badge = status == null || status.isEmpty
+        ? null
+        : _OrderStatusBadge(label: status);
+    final total = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Total Amount',
+            style: TextStyle(
+                fontSize: 10, height: 1.2, color: Colors.grey.shade600)),
+        Text('$appCurrencySybmbol${order.totalAmount}',
+            style: const TextStyle(
+                fontSize: 16, height: 1.2, fontWeight: FontWeight.w700)),
+      ],
+    );
+    final action = FilledButton(
+      onPressed: () => onOpen(order.orderId),
+      style: FilledButton.styleFrom(
+        foregroundColor: const Color(0xffB95B16),
+        backgroundColor: const Color(0xffFFF0E5),
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        minimumSize: const Size(0, 28),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: const TextStyle(
+            fontSize: 12, height: 1.2, fontWeight: FontWeight.w600),
+      ),
+      child: const Text('View Order \u2192'),
+    );
 
     return Container(
+      key: ValueKey('order-card-${order.orderId}'),
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _OrderPreviewImages(
+                imageUrls: order.productImages,
+                overflowCount: math.max(order.remainingProducts,
+                    math.max(0, order.productImages.length - 4)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                            child: Text('Order',
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    height: 1.2,
+                                    color: Colors.grey.shade600))),
+                        if (badge != null)
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.topRight,
+                              child: badge,
+                            ),
+                          ),
+                      ],
+                    ),
+                    heading,
+                    const SizedBox(height: 4),
+                    _CompactOrderInfo(order: order, largeText: largeText),
+                  ],
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 4),
+          Divider(height: 1, thickness: 1, color: Colors.grey.shade200),
+          const SizedBox(height: 4),
+          if (largeText)
+            Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 4,
+                children: [total, action])
+          else
+            Row(children: [
+              Expanded(child: total),
+              const SizedBox(width: 8),
+              action
+            ]),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    );
+  }
+}
+
+class _CompactOrderInfo extends StatelessWidget {
+  const _CompactOrderInfo({required this.order, required this.largeText});
+
+  final OrderListItemModel order;
+  final bool largeText;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget item(IconData icon, String label) => Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _OrderPreviewImages(
-                  imageUrls: order.productImages,
-                  overflowCount: math.max(
-                    order.remainingProducts,
-                    math.max(0, order.productImages.length - 4),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (order.orderStatus != null &&
-                          order.orderStatus!.trim().isNotEmpty)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: _OrderStatusBadge(
-                            label: order.orderStatus!.trim(),
-                          ),
-                        ),
-                      if (order.orderStatus != null &&
-                          order.orderStatus!.trim().isNotEmpty)
-                        const SizedBox(height: 5),
-                      Text(
-                        'Order #${order.orderNo}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          height: 1.2,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      if (orderDate != null && orderDate.trim().isNotEmpty) ...[
-                        const SizedBox(height: 5),
-                        Text(
-                          _orderDateLabel(orderDate),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                      if (order.productImages.length > 1) ...[
-                        const SizedBox(height: 9),
-                        _ProductThumbnailRow(
-                          imageUrls: order.productImages,
-                          remainingProducts: order.remainingProducts,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _OrderInfoPanel(order: order),
-            const SizedBox(height: 14),
-            Divider(color: Colors.grey.shade200, height: 1),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Total Amount',
-                        style: TextStyle(
-                          color: Colors.grey.shade600,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$appCurrencySybmbol${order.totalAmount}',
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                FilledButton.icon(
-                  onPressed: () => onOpen(order.orderId),
-                  icon: const Icon(Icons.arrow_forward_rounded, size: 17),
-                  label: const Text('View Order'),
-                  style: FilledButton.styleFrom(
-                    foregroundColor: const Color(0xffB95B16),
-                    backgroundColor: const Color(0xffFFF0E5),
-                    elevation: 0,
-                    minimumSize: const Size(0, 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            Icon(icon, size: 13, color: Colors.grey.shade600),
+            const SizedBox(width: 4),
+            Expanded(
+                child: Text(label,
+                    maxLines: largeText ? null : 1,
+                    overflow: largeText ? null : TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 11,
+                        height: 1.2,
+                        color: Colors.grey.shade700))),
+          ],
+        );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xffF6F7F9),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+                flex: 2,
+                child: item(Icons.inventory_2_outlined,
+                    '${order.productCount} ${order.productCount == 1 ? 'item' : 'items'}')),
+            VerticalDivider(
+                width: 10, thickness: 1, color: Colors.grey.shade300),
+            Expanded(
+                flex: 3,
+                child:
+                    item(Icons.payments_outlined, _paymentMethodLabel(order))),
           ],
         ),
       ),
@@ -388,8 +438,8 @@ class _OrderPreviewImages extends StatelessWidget {
   Widget build(BuildContext context) {
     if (imageUrls.isEmpty) {
       return Container(
-        height: 68,
-        width: 68,
+        height: 64,
+        width: 64,
         decoration: BoxDecoration(
           color: AppColors.greyWhiteColor,
           borderRadius: BorderRadius.circular(16),
@@ -401,8 +451,8 @@ class _OrderPreviewImages extends StatelessWidget {
     final visibleImages = imageUrls.take(4).toList();
 
     return SizedBox(
-      height: 68,
-      width: 68,
+      height: 64,
+      width: 64,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
         child: Stack(
@@ -419,24 +469,24 @@ class _OrderPreviewImages extends StatelessWidget {
               Positioned(
                 top: 0,
                 right: 0,
-                width: 32,
-                height: 32,
+                width: 31,
+                height: 31,
                 child: _PreviewTile(imageUrl: visibleImages[1]),
               ),
             if (visibleImages.length > 2)
               Positioned(
                 bottom: 0,
                 left: 0,
-                width: 32,
-                height: 32,
+                width: 31,
+                height: 31,
                 child: _PreviewTile(imageUrl: visibleImages[2]),
               ),
             if (visibleImages.length > 3)
               Positioned(
                 bottom: 0,
                 right: 0,
-                width: 32,
-                height: 32,
+                width: 31,
+                height: 31,
                 child: _PreviewTile(
                   imageUrl: visibleImages[3],
                   overflowCount: overflowCount,
@@ -498,73 +548,6 @@ class _PreviewTile extends StatelessWidget {
   }
 }
 
-class _MetaChip extends StatelessWidget {
-  const _MetaChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Chip(
-      label: Text(label),
-      backgroundColor: AppColors.greyWhiteColor,
-      labelStyle: const TextStyle(fontSize: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    );
-  }
-}
-
-class _PaymentStatusChip extends StatelessWidget {
-  const _PaymentStatusChip({required this.label});
-
-  final String label;
-
-  Color get _color {
-    final normalized = label.trim().toLowerCase();
-    if (normalized.contains('paid') ||
-        normalized.contains('success') ||
-        normalized.contains('completed')) {
-      return AppColors.primaryGreenColor;
-    }
-    if (normalized.contains('pending') || normalized.contains('processing')) {
-      return Colors.orange.shade700;
-    }
-    if (normalized.contains('fail') ||
-        normalized.contains('cancel') ||
-        normalized.contains('declined')) {
-      return Colors.red.shade700;
-    }
-    if (normalized.contains('refund')) {
-      return Colors.blue.shade700;
-    }
-    return AppColors.primaryColor;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final color = _color;
-
-    return Chip(
-      avatar: Icon(Icons.payments_outlined, size: 14, color: color),
-      label: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      backgroundColor: color.withOpacity(0.1),
-      side: BorderSide(color: color.withOpacity(0.2)),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    );
-  }
-}
-
 class _OrderStatusBadge extends StatelessWidget {
   const _OrderStatusBadge({required this.label});
 
@@ -618,40 +601,22 @@ class _OrderStatusBadge extends StatelessWidget {
         children: [
           Icon(_icon, size: 13, color: color),
           const SizedBox(width: 4),
-          Text(
+          Flexible(
+              child: Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: color,
               fontSize: 11.5,
               height: 1,
               fontWeight: FontWeight.w700,
             ),
-          ),
+          )),
         ],
       ),
     );
   }
-}
-
-String _orderDateLabel(String value) {
-  final parsedDate = DateTime.tryParse(value);
-  if (parsedDate == null) return 'Order date: $value';
-
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  return 'Order date: ${parsedDate.day} ${months[parsedDate.month - 1]} ${parsedDate.year}';
 }
 
 String _paymentMethodLabel(OrderListItemModel order) {
@@ -663,142 +628,4 @@ String _paymentMethodLabel(OrderListItemModel order) {
   }
   if (normalized.contains('razorpay')) return 'Paid by Razorpay';
   return value.isEmpty ? 'Payment pending' : value;
-}
-
-IconData _paymentIcon(OrderListItemModel order) {
-  final value = (order.paymentMethod ?? order.paymentStatus ?? '').toLowerCase();
-  if (value.contains('cod') || value.contains('cash')) {
-    return Icons.payments_outlined;
-  }
-  return Icons.account_balance_wallet_outlined;
-}
-
-class _ProductThumbnailRow extends StatelessWidget {
-  const _ProductThumbnailRow({
-    required this.imageUrls,
-    required this.remainingProducts,
-  });
-
-  final List<String> imageUrls;
-  final int remainingProducts;
-
-  @override
-  Widget build(BuildContext context) {
-    final thumbnails = imageUrls.skip(1).take(4).toList();
-    final extraCount = math.max(
-      remainingProducts,
-      math.max(0, imageUrls.length - 5),
-    );
-
-    return SizedBox(
-      height: 32,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: thumbnails.length + (extraCount > 0 ? 1 : 0),
-        separatorBuilder: (_, __) => const SizedBox(width: 7),
-        itemBuilder: (context, index) {
-          if (index == thumbnails.length) {
-            return Container(
-              width: 32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: const Color(0xffFFF0E5),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Text(
-                '+$extraCount',
-                style: const TextStyle(
-                  color: Color(0xffB95B16),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            );
-          }
-
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(9),
-            child: SizedBox(
-              width: 32,
-              child: _PreviewTile(
-                imageUrl: thumbnails[index],
-                backgroundColor: AppColors.greyWhiteColor,
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _OrderInfoPanel extends StatelessWidget {
-  const _OrderInfoPanel({required this.order});
-
-  final OrderListItemModel order;
-
-  @override
-  Widget build(BuildContext context) {
-    final itemLabel = '${order.productCount} item'
-        '${order.productCount == 1 ? '' : 's'}';
-    final paymentLabel = _paymentMethodLabel(order);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xffF6F7F9),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _OrderInfoItem(
-              icon: Icons.inventory_2_outlined,
-              label: itemLabel,
-            ),
-          ),
-          Container(width: 1, height: 24, color: Colors.grey.shade300),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(left: 11),
-              child: _OrderInfoItem(
-                icon: _paymentIcon(order),
-                label: paymentLabel,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _OrderInfoItem extends StatelessWidget {
-  const _OrderInfoItem({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 17, color: Colors.grey.shade700),
-        const SizedBox(width: 7),
-        Expanded(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Colors.grey.shade800,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }

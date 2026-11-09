@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'package:yi_app/app_colors.dart';
+import 'package:yi_app/Models/sub_category_model.dart';
+import 'package:yi_app/Services/sub_category_api_service.dart';
 import '../UI/Widgets/Organisms/bottom_cart_container.dart';
 import '../UI/Widgets/Organisms/products_screen_grid.dart';
 import '../UI/Widgets/Organisms/products_screen_sub_category_list.dart';
@@ -24,12 +26,44 @@ class ProductsScreen extends StatefulWidget {
 
 class _ProductsScreenState extends State<ProductsScreen> {
   int? _selectedSubCategoryId;
+  int _subCategoryRequestId = 0;
+  Future<List<SubCategoryModel>>? _subCategoriesFuture;
+  final SubCategoryApiService _subCategoryApiService = SubCategoryApiService();
   final ScrollController _productsScrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _selectedSubCategoryId = widget.initialSubCategoryId;
+    _loadSubCategories();
+  }
+
+  void _loadSubCategories() {
+    final categoryId = widget.categoryId;
+    final requestId = ++_subCategoryRequestId;
+    _subCategoriesFuture = categoryId > 0
+        ? _subCategoryApiService.fetchSubCategories(categoryId).then((items) {
+            if (mounted && requestId == _subCategoryRequestId) {
+              setState(() {
+                // Preserve explicit navigation to a valid subcategory.
+                if (!items.any((item) => item.id == _selectedSubCategoryId)) {
+                  _selectedSubCategoryId =
+                      items.isEmpty ? null : items.first.id;
+                }
+              });
+            }
+            return items;
+          })
+        : null;
+  }
+
+  @override
+  void didUpdateWidget(covariant ProductsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.categoryId != widget.categoryId) {
+      _selectedSubCategoryId = widget.initialSubCategoryId;
+      _loadSubCategories();
+    }
   }
 
   void _selectSubCategory(int subCategoryId) {
@@ -77,6 +111,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     height: MediaQuery.of(context).size.height,
                     child: SubCategoryList(
                       categoryId: widget.categoryId,
+                      subCategoriesFuture: _subCategoriesFuture,
+                      selectedSubCategoryId: _selectedSubCategoryId,
+                      onRetry: () => setState(_loadSubCategories),
                       onSubCategorySelected: (subCategory) {
                         _selectSubCategory(subCategory.id);
                       },
@@ -94,6 +131,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   height: MediaQuery.of(context).size.height,
                   child: ProductsGrid(
                     subCategoryId: _selectedSubCategoryId,
+                    subCategoriesFuture: _subCategoriesFuture,
+                    onSubCategoriesRetry: () => setState(_loadSubCategories),
                     categoryName: widget.categoryName,
                     hasSubCategoryRail: showSubCategoryList,
                     scrollController: _productsScrollController,

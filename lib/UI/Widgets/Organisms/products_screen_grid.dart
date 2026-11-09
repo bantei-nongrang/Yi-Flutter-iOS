@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:yi_app/Models/brand_filter_model.dart';
+import 'package:yi_app/Models/sub_category_model.dart';
 import 'package:yi_app/Models/product_list_item_model.dart';
 import 'package:yi_app/Services/product_api_service.dart';
 
@@ -13,9 +14,13 @@ class ProductsGrid extends StatefulWidget {
     required this.categoryName,
     this.hasSubCategoryRail = false,
     this.scrollController,
+    this.subCategoriesFuture,
+    this.onSubCategoriesRetry,
   });
 
   final int? subCategoryId;
+  final VoidCallback? onSubCategoriesRetry;
+  final Future<List<SubCategoryModel>>? subCategoriesFuture;
   final String categoryName;
   final bool hasSubCategoryRail;
   final ScrollController? scrollController;
@@ -114,11 +119,41 @@ class _ProductsGridState extends State<ProductsGrid> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.subCategoriesFuture != null) {
+      return FutureBuilder<List<SubCategoryModel>>(
+        future: widget.subCategoriesFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const ProductGridLoading();
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Failed to load subcategories'),
+                  TextButton(
+                    onPressed: widget.onSubCategoriesRetry,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            );
+          }
+          if (snapshot.hasData && snapshot.data!.isEmpty) {
+            return const _CollectionEmptyState();
+          }
+          return _buildProducts(context);
+        },
+      );
+    }
+    return _buildProducts(context);
+  }
+
+  Widget _buildProducts(BuildContext context) {
     final productsFuture = _productsFuture;
     if (productsFuture == null) {
-      return const Center(
-        child: Text('Select a subcategory'),
-      );
+      return const ProductGridLoading();
     }
 
     return FutureBuilder<List<ProductListItemModel>>(
@@ -157,7 +192,8 @@ class _ProductsGridState extends State<ProductsGrid> {
                 onSortSelected: _setSort,
                 onBrandSelected: _setBrand,
               ),
-              const Expanded(child: Center(child: Text('No products found'))),
+              const Expanded(
+                  child: Center(child: Text('No products available'))),
             ],
           );
         }
@@ -279,6 +315,60 @@ class _ProductsGridState extends State<ProductsGrid> {
     }
 
     return sorted;
+  }
+}
+
+class _CollectionEmptyState extends StatelessWidget {
+  const _CollectionEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 300),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0xffF0F0EE),
+                  shape: BoxShape.circle,
+                ),
+                child: SizedBox(
+                  width: 64,
+                  height: 64,
+                  child: Icon(Icons.grid_view_outlined,
+                      size: 26, color: Color(0xff858580)),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Explore the Collection',
+                textAlign: TextAlign.center,
+                style: textTheme.titleMedium?.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w500,
+                    height: 1.3,
+                    color: const Color(0xff3F3F3B)),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                "There's nothing to explore here just yet. Check back soon!",
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium?.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w400,
+                    height: 1.5,
+                    color: const Color(0xff73736F)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

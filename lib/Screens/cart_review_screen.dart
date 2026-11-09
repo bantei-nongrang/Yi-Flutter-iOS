@@ -132,9 +132,9 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
         }
       });
       cart.applyConfirmedServerItems(
-            summary.items,
-            expectedVersion: cartStateVersion,
-          );
+        summary.items,
+        expectedVersion: cartStateVersion,
+      );
     } on DioException catch (exception) {
       if (!mounted) return;
       final message = exception.response?.data is Map
@@ -286,9 +286,9 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
       }
     }
     cart.setQuantityForCartItem(
-          item.cartItemId,
-          quantity,
-        );
+      item.cartItemId,
+      quantity,
+    );
   }
 
   Future<void> _commitQuantity(
@@ -550,73 +550,77 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
           RefreshIndicator(
             onRefresh: _loadSummary,
             child: ListView(
-          controller: _scrollController,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            _SelectedAddressSummary(
-              address: _address,
-              onChange: _changeAddress,
-            ),
-            if (_isLoading)
-              const CartSummaryLoading()
-            else if (_errorMessage != null)
-              _MessageCard(
-                message: _errorMessage!,
-                actionLabel: 'Retry',
-                onAction: _loadSummary,
-              )
-            else if (cartItems.isEmpty)
-              SizedBox(
-                height: MediaQuery.sizeOf(context).height * 0.55,
-                child: Center(
-                  child: _EmptyCartState(
-                    logoUrl: _emptyStateLogoUrl,
+              controller: _scrollController,
+              // The Scaffold reserves the footer height; this inset keeps
+              // the final content clear of its top edge without double-counting it.
+              padding: EdgeInsets.fromLTRB(10, 6, 10,
+                  showFooter ? 24 : 16 + MediaQuery.paddingOf(context).bottom),
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                _SelectedAddressSummary(
+                  address: _address,
+                  onChange: _changeAddress,
+                ),
+                if (_isLoading)
+                  const CartSummaryLoading()
+                else if (_errorMessage != null)
+                  _MessageCard(
+                    message: _errorMessage!,
+                    actionLabel: 'Retry',
+                    onAction: _loadSummary,
+                  )
+                else if (cartItems.isEmpty)
+                  SizedBox(
+                    height: MediaQuery.sizeOf(context).height * 0.55,
+                    child: Center(
+                      child: _EmptyCartState(
+                        logoUrl: _emptyStateLogoUrl,
+                      ),
+                    ),
+                  )
+                else ...[
+                  if (!summary!.canDeliver)
+                    DeliveryAreaNotice(
+                      summary: priceSummary,
+                      onChangeAddress: _changeAddress,
+                    ),
+                  _CartItemsList(
+                    summary: summary,
+                    totalUnitCount: sharedCartItemCount,
+                    onIncrement: (item) =>
+                        _updateQuantity(item, item.quantity + 1),
+                    onDecrement: (item) =>
+                        _updateQuantity(item, item.quantity - 1),
+                    onRemove: (item) => _updateQuantity(item, 0),
+                    onMoveToWishlist: _moveToWishlist,
+                    itemsMovingToWishlist: _itemsMovingToWishlist,
                   ),
-                ),
-              )
-            else ...[
-              if (!summary!.canDeliver)
-                DeliveryAreaNotice(
-                  summary: priceSummary,
-                  onChangeAddress: _changeAddress,
-                ),
-              _CartItemsList(
-                summary: summary,
-                totalUnitCount: sharedCartItemCount,
-                onIncrement: (item) => _updateQuantity(item, item.quantity + 1),
-                onDecrement: (item) => _updateQuantity(item, item.quantity - 1),
-                onRemove: (item) => _updateQuantity(item, 0),
-                onMoveToWishlist: _moveToWishlist,
-                itemsMovingToWishlist: _itemsMovingToWishlist,
-              ),
-              if (summary.message != null &&
-                  summary.message!.trim().isNotEmpty &&
-                  !summary.hasCharges)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: _MessageCard(
-                    message: summary.message!,
-                    actionLabel: 'Add address',
-                    onAction: _changeAddress,
-                  ),
-                ),
-              if (priceSummary != null)
-                CartPriceDetailWidget(
-                  summary: priceSummary,
-                  items: cartItems,
-                ),
-              if (hasOutOfStockItems)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: _MessageCard(
-                    message: 'Some items are out of stock',
-                  ),
-                ),
-              const CancellationPolicyCard(),
-              if (showFooter) const SizedBox(height: 16),
-            ],
-          ],
+                  if (summary.message != null &&
+                      summary.message!.trim().isNotEmpty &&
+                      !summary.hasCharges)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: _MessageCard(
+                        message: summary.message!,
+                        actionLabel: 'Add address',
+                        onAction: _changeAddress,
+                      ),
+                    ),
+                  if (priceSummary != null)
+                    CartPriceDetailWidget(
+                      summary: priceSummary,
+                      items: cartItems,
+                    ),
+                  if (hasOutOfStockItems)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: _MessageCard(
+                        message: 'Some items are out of stock',
+                      ),
+                    ),
+                  const CancellationPolicyCard(),
+                ],
+              ],
             ),
           ),
           ScrollToTopButton(controller: _scrollController),
@@ -666,6 +670,7 @@ class _CartReviewFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
+      top: false,
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
@@ -677,7 +682,7 @@ class _CartReviewFooter extends StatelessWidget {
             ),
           ],
         ),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         child: Row(
           children: [
             Expanded(
@@ -692,7 +697,7 @@ class _CartReviewFooter extends StatelessWidget {
                       Text(
                         formatCurrency(grandTotal),
                         style: const TextStyle(
-                          fontSize: 20,
+                          fontSize: 18,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -712,7 +717,7 @@ class _CartReviewFooter extends StatelessWidget {
                         ? 'You save ${formatCurrency(savings)}'
                         : 'Grand Total',
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 12,
                       color: savings > 0 ? Colors.green : Colors.grey.shade600,
                       fontWeight:
                           savings > 0 ? FontWeight.w700 : FontWeight.normal,
@@ -721,17 +726,18 @@ class _CartReviewFooter extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 12),
             ElevatedButton(
               onPressed: isDisabled ? null : onContinue,
               style: ElevatedButton.styleFrom(
+                minimumSize: const Size(0, 44),
                 backgroundColor: AppColors.primaryGreenColor,
                 foregroundColor: Colors.white,
                 disabledBackgroundColor: Colors.grey.shade300,
                 disabledForegroundColor: Colors.grey.shade600,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 28,
-                  vertical: 14,
+                  horizontal: 20,
+                  vertical: 10,
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(4),
@@ -740,7 +746,7 @@ class _CartReviewFooter extends StatelessWidget {
               child: Text(
                 'Continue',
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -764,16 +770,16 @@ class _SelectedAddressSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 10),
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: [
-          const Icon(Icons.home_filled, color: Colors.black),
-          const SizedBox(width: 12),
+          const Icon(Icons.home_filled, color: Colors.black, size: 20),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -782,10 +788,12 @@ class _SelectedAddressSummary extends StatelessWidget {
                   'Delivering to ${address.fullName}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.bold),
                 ),
                 Text(
                   address.summary,
+                  style: const TextStyle(fontSize: 12, height: 1.25),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -826,7 +834,6 @@ class _CartItemsList extends StatefulWidget {
 }
 
 class _CartItemsListState extends State<_CartItemsList> {
-
   @override
   Widget build(BuildContext context) {
     return AnimatedSize(
@@ -834,44 +841,44 @@ class _CartItemsListState extends State<_CartItemsList> {
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
       child: Container(
-      margin: const EdgeInsets.symmetric(vertical: 10),
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-              Text(
-            'Your Items (${widget.totalUnitCount} ${widget.totalUnitCount == 1 ? 'item' : 'items'})',
-                style: const TextStyle(
-                  color: Colors.black,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                ),
-          ),
-          const SizedBox(height: 8),
-          ListView.builder(
-            itemCount: widget.summary.items.length,
-            physics: const NeverScrollableScrollPhysics(),
-            shrinkWrap: true,
-            itemBuilder: (BuildContext context, int index) {
-                  final item = widget.summary.items[index];
-                  return CartProductCard(
-                    key: ValueKey('cart-item-${item.cartItemId}'),
-                    summaryItem: item,
-                    onIncrement: () => widget.onIncrement(item),
-                    onDecrement: () => widget.onDecrement(item),
-                    onRemove: () => widget.onRemove(item),
-                    onMoveToWishlist: () => widget.onMoveToWishlist(item),
-                    isMovingToWishlist:
-                        widget.itemsMovingToWishlist.contains(item.cartItemId),
-              );
-            },
-          ),
-        ],
-      ),
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Your Items (${widget.totalUnitCount} ${widget.totalUnitCount == 1 ? 'item' : 'items'})',
+              style: const TextStyle(
+                color: Colors.black,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
+            const SizedBox(height: 8),
+            ListView.builder(
+              itemCount: widget.summary.items.length,
+              physics: const NeverScrollableScrollPhysics(),
+              shrinkWrap: true,
+              itemBuilder: (BuildContext context, int index) {
+                final item = widget.summary.items[index];
+                return CartProductCard(
+                  key: ValueKey('cart-item-${item.cartItemId}'),
+                  summaryItem: item,
+                  onIncrement: () => widget.onIncrement(item),
+                  onDecrement: () => widget.onDecrement(item),
+                  onRemove: () => widget.onRemove(item),
+                  onMoveToWishlist: () => widget.onMoveToWishlist(item),
+                  isMovingToWishlist:
+                      widget.itemsMovingToWishlist.contains(item.cartItemId),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

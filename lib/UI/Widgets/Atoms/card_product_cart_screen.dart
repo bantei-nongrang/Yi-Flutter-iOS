@@ -88,8 +88,8 @@ class CartProductCard extends StatelessWidget {
       onTap: openProductPage,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 0),
-        padding: const EdgeInsets.only(top: 10),
+        margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
+        padding: const EdgeInsets.only(top: 6),
         color: Colors.white,
         child: Column(
           children: [
@@ -102,217 +102,232 @@ class CartProductCard extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                  Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        width: 1,
-                        color: const Color.fromARGB(255, 223, 222, 222),
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: RepaintBoundary(
-                      child: _CartProductImage(imageUrl: imageUrl),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          productName,
-                          softWrap: true,
-                          overflow: TextOverflow.visible,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        if (attributeLines.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text.rich(
-                            TextSpan(
-                              children: _attributeTextSpans(attributeLines),
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey.shade700,
+                        Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              width: 1,
+                              color: const Color.fromARGB(255, 223, 222, 222),
                             ),
                           ),
-                        ],
-                        const SizedBox(height: 2),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 2,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                  priceText.isEmpty
-                                      ? 'Price unavailable'
-                                      : '₹$priceText',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                if (showMrp)
-                                  Text(
-                                    '₹${mrpValue.toStringAsFixed(0)}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: Colors.grey.shade600,
-                                      fontSize: 12,
-                                      decoration: TextDecoration.lineThrough,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            if (discountText != null) ...[
-                              const SizedBox(height: 2),
+                          clipBehavior: Clip.antiAlias,
+                          child: RepaintBoundary(
+                            child: _CartProductImage(imageUrl: imageUrl),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Text(
-                                discountText,
+                                productName,
                                 softWrap: true,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.green,
-                                  fontSize: 12,
-                                ),
+                                    fontSize: 13,
+                                    height: 1.2,
+                                    fontWeight: FontWeight.bold),
                               ),
+                              if (attributeLines.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text.rich(
+                                  TextSpan(
+                                    children:
+                                        _attributeTextSpans(attributeLines),
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey.shade700,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 2),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 2,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        priceText.isEmpty
+                                            ? 'Price unavailable'
+                                            : '₹$priceText',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      if (showMrp)
+                                        Text(
+                                          '₹${mrpValue.toStringAsFixed(0)}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: Colors.grey.shade600,
+                                            fontSize: 12,
+                                            decoration:
+                                                TextDecoration.lineThrough,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  if (discountText != null) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      discountText,
+                                      softWrap: true,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.green,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              if (isOutOfStock)
+                                const Text(
+                                  'Out of stock',
+                                  style: TextStyle(
+                                    color: Colors.red,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                             ],
-                          ],
-                        ),
-                        if (isOutOfStock)
-                          const Text(
-                            'Out of stock',
-                            style: TextStyle(
-                              color: Colors.red,
-                              fontWeight: FontWeight.w600,
-                            ),
                           ),
-                      ],
-                    ),
-                  ),
+                        ),
                       ],
                     ),
                   ),
                   const SizedBox(width: 8),
                   Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Container(
-                  height: 30,
-                  // Reserve fixed space for both actions and a multi-digit
-                  // value. Letting the middle Expanded collapse caused 10+
-                  // to wrap one digit per line on narrow devices.
-                  width: MediaQuery.sizeOf(context).width < 360 ? 106 : 116,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryGreenColor,
-                    borderRadius: BorderRadius.circular(8.0),
-                  ),
-                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      SizedBox(
-                        width: 30,
-                        child: IconButton(
-                          onPressed: () {
-                            if (onDecrement != null) {
-                              onDecrement!();
-                            } else if (localItem != null) {
-                              context
-                                  .read<CartProvider>()
-                                  .decrement(localItem.cartKey);
-                            }
-                          },
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints.tightFor(
-                            width: 30,
-                            height: 30,
-                          ),
-                          icon: const Icon(
-                            Icons.remove,
-                            color: Colors.white,
-                            size: 14,
-                          ),
+                      Container(
+                        height: 40,
+                        // Keep separate tap areas and room for multi-digit quantities.
+                        width: 96,
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryGreenColor,
+                          borderRadius: BorderRadius.circular(8.0),
                         ),
-                      ),
-                      SizedBox(
-                        width: 46,
-                        child: Text(
-                          quantity.toString(),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.visible,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 30,
-                        child: IconButton(
-                          onPressed: localItem?.stock != null &&
-                                  localItem!.quantity >= localItem.stock!
-                              ? null
-                              : isOutOfStock
-                                  ? null
-                                  : () {
-                                      if (onIncrement != null) {
-                                        onIncrement!();
-                                      } else if (localItem != null) {
-                                        context
-                                            .read<CartProvider>()
-                                            .increment(localItem.cartKey);
-                                      }
-                                    },
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints.tightFor(
-                            width: 30,
-                            height: 30,
-                          ),
-                          icon: const Icon(
-                            Icons.add,
-                            color: Colors.white,
-                            size: 14,
-                          ),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 36,
+                              child: IconButton(
+                                onPressed: () {
+                                  if (onDecrement != null) {
+                                    onDecrement!();
+                                  } else if (localItem != null) {
+                                    context
+                                        .read<CartProvider>()
+                                        .decrement(localItem.cartKey);
+                                  }
+                                },
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 36,
+                                  height: 40,
+                                ),
+                                icon: const Icon(
+                                  Icons.remove,
+                                  color: Colors.white,
+                                  size: 14,
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              width: 24,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  quantity.toString(),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.visible,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              width: 36,
+                              child: IconButton(
+                                onPressed: localItem?.stock != null &&
+                                        localItem!.quantity >= localItem.stock!
+                                    ? null
+                                    : isOutOfStock
+                                        ? null
+                                        : () {
+                                            if (onIncrement != null) {
+                                              onIncrement!();
+                                            } else if (localItem != null) {
+                                              context
+                                                  .read<CartProvider>()
+                                                  .increment(localItem.cartKey);
+                                            }
+                                          },
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 36,
+                                  height: 40,
+                                ),
+                                icon: const Icon(
+                                  Icons.add,
+                                  color: Colors.white,
+                                  size: 14,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                ),
-              ],
-            ),
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             const Divider(height: 1, color: Color(0xffE8EAED)),
-            SizedBox(
-              height: 44,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 40),
               child: Row(
                 children: [
                   Expanded(
                     child: TextButton.icon(
                       onPressed: isMovingToWishlist ? null : onRemove,
-                      icon: const Icon(Icons.remove_shopping_cart_outlined, size: 18),
+                      icon: const Icon(Icons.remove_shopping_cart_outlined,
+                          size: 16),
                       label: const Text('Remove'),
                       style: TextButton.styleFrom(
                         foregroundColor: Colors.grey.shade800,
-                        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 4),
+                        minimumSize: const Size(0, 40),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        textStyle: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),
-                  Container(width: 1, height: 22, color: const Color(0xffE8EAED)),
+                  Container(
+                      width: 1, height: 18, color: const Color(0xffE8EAED)),
                   Expanded(
                     child: TextButton.icon(
                       onPressed: isMovingToWishlist ? null : onMoveToWishlist,
@@ -322,7 +337,7 @@ class CartProductCard extends StatelessWidget {
                               height: 16,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.favorite_border_rounded, size: 18),
+                          : const Icon(Icons.favorite_border_rounded, size: 16),
                       label: Text(
                         isMovingToWishlist ? 'Moving...' : 'Move to Wishlist',
                         maxLines: 1,
@@ -330,7 +345,12 @@ class CartProductCard extends StatelessWidget {
                       ),
                       style: TextButton.styleFrom(
                         foregroundColor: AppColors.primaryGreenColor,
-                        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 4),
+                        minimumSize: const Size(0, 40),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        textStyle: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),

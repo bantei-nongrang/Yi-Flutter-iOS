@@ -215,58 +215,60 @@ class _WishlistScreenState extends State<WishlistScreen> with RouteAware {
           FutureBuilder<List<WishlistItemModel>>(
             future: _wishlistFuture,
             builder: (context, snapshot) {
-          // A refresh keeps existing products on screen, avoiding a loading
-          // flash whenever users return to the Wishlist tab.
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              !snapshot.hasData) {
-            return const AppListLoading();
-          }
+              // A refresh keeps existing products on screen, avoiding a loading
+              // flash whenever users return to the Wishlist tab.
+              if (snapshot.connectionState == ConnectionState.waiting &&
+                  !snapshot.hasData) {
+                return const AppListLoading();
+              }
 
-          if (snapshot.hasError && !snapshot.hasData) {
-            final message = snapshot.error is DioException
-                ? 'Failed to load wishlist'
-                : snapshot.error.toString();
+              if (snapshot.hasError && !snapshot.hasData) {
+                final message = snapshot.error is DioException
+                    ? 'Failed to load wishlist'
+                    : snapshot.error.toString();
 
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      message,
-                      textAlign: TextAlign.center,
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          message,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: _retry,
+                          child: const Text('Retry'),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: _retry,
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
+                  ),
+                );
+              }
 
-          final items = snapshot.data ?? [];
-          if (items.isEmpty) {
-            return const _EmptyWishlistState();
-          }
+              final items = snapshot.data ?? [];
+              if (items.isEmpty) {
+                return const _EmptyWishlistState();
+              }
 
-          return ListView.separated(
-            controller: _scrollController,
-            padding: const EdgeInsets.fromLTRB(12, 14, 12, 20),
-            physics: const BouncingScrollPhysics(),
-            itemCount: items.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              return _WishlistItemCard(
-                item: items[index],
-                onRemove: () => _removeWishlistItem(items[index].wishlistId),
-                onTap: () => _openWishlistItem(items[index]),
+              return ListView.separated(
+                controller: _scrollController,
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 80),
+                physics: const BouncingScrollPhysics(),
+                itemCount: items.length,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 10),
+                itemBuilder: (context, index) {
+                  return _WishlistItemCard(
+                    item: items[index],
+                    onRemove: () =>
+                        _removeWishlistItem(items[index].wishlistId),
+                    onTap: () => _openWishlistItem(items[index]),
+                  );
+                },
               );
-            },
-          );
             },
           ),
           ScrollToTopButton(controller: _scrollController),
@@ -354,7 +356,6 @@ class _WishlistItemCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Container(
-          height: 136,
           decoration: const BoxDecoration(
             boxShadow: [
               BoxShadow(
@@ -364,13 +365,13 @@ class _WishlistItemCard extends StatelessWidget {
               ),
             ],
           ),
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               SizedBox(
-                width: 106,
-                height: 106,
+                width: 80,
+                height: 80,
                 child: Stack(
                   children: [
                     ClipRRect(
@@ -385,34 +386,56 @@ class _WishlistItemCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      item.productName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    if (item.brandName.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        item.brandName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xff6B7280),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                            child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.productName,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                height: 1.2,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            if (item.brandName.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                item.brandName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xff6B7280),
+                                ),
+                              ),
+                            ],
+                          ],
+                        )),
+                        IconButton(
+                          onPressed: onRemove,
+                          tooltip: 'Remove from wishlist',
+                          constraints:
+                              const BoxConstraints(minWidth: 48, minHeight: 48),
+                          padding: EdgeInsets.zero,
+                          icon: const Icon(Icons.favorite,
+                              size: 20, color: AppColors.redAccentColor),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                     if (item.sellingPrice.isNotEmpty) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 4),
                       Text(
                         '₹${item.sellingPrice}',
                         style: const TextStyle(
@@ -420,26 +443,27 @@ class _WishlistItemCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                    const Spacer(),
+                    const SizedBox(height: 4),
                     if (item.productId > 0)
                       Align(
                         alignment: Alignment.centerRight,
-                        child: buildAddToCartButton(
-                          productId: item.productId,
-                          productName: item.productName,
-                          price: item.sellingPrice,
-                          imageUrl: item.imageUrl,
-                          compact: true,
+                        child: SizedBox(
+                          width: 100,
+                          height: 36,
+                          child: FittedBox(
+                            fit: BoxFit.contain,
+                            alignment: Alignment.centerRight,
+                            child: buildAddToCartButton(
+                              productId: item.productId,
+                              productName: item.productName,
+                              price: item.sellingPrice,
+                              imageUrl: item.imageUrl,
+                              compact: true,
+                            ),
+                          ),
                         ),
                       ),
                   ],
-                ),
-              ),
-              IconButton(
-                onPressed: onRemove,
-                icon: const Icon(
-                  Icons.favorite,
-                  color: AppColors.redAccentColor,
                 ),
               ),
             ],
@@ -460,8 +484,8 @@ class _WishlistItemImage extends StatelessWidget {
     final url = imageUrl;
     if (url == null || url.isEmpty) {
       return const SizedBox(
-        height: 106,
-        width: 106,
+        height: 80,
+        width: 80,
         child: Icon(
           Icons.image_not_supported_outlined,
           color: Colors.grey,
@@ -471,14 +495,14 @@ class _WishlistItemImage extends StatelessWidget {
 
     return CachedProductImage(
       imageUrl: url,
-      height: 106,
-      width: 106,
-      memCacheWidth: 212,
-      memCacheHeight: 212,
-      fit: BoxFit.cover,
+      height: 80,
+      width: 80,
+      memCacheWidth: 160,
+      memCacheHeight: 160,
+      fit: BoxFit.contain,
       errorWidget: const SizedBox(
-        height: 106,
-        width: 106,
+        height: 80,
+        width: 80,
         child: Icon(
           Icons.image_not_supported_outlined,
           color: Colors.grey,

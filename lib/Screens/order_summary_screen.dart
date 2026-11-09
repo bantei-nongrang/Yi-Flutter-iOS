@@ -509,8 +509,8 @@ class _OrderHeader extends StatelessWidget {
     final productCount = order.productCount;
 
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
@@ -534,12 +534,12 @@ class _OrderHeader extends StatelessWidget {
                 fontSize: 16,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
           ],
           Text(
             'Order No: ${order.orderNo}',
             style: const TextStyle(
-              fontSize: 15,
+              fontSize: 14,
               height: 1.18,
               fontWeight: FontWeight.w700,
             ),
@@ -554,7 +554,7 @@ class _OrderHeader extends StatelessWidget {
             '$productCount item${productCount == 1 ? '' : 's'} in this order',
             style: const TextStyle(
               fontWeight: FontWeight.bold,
-              fontSize: 18,
+              fontSize: 16,
             ),
           ),
           if (order.cancelReason != null &&
@@ -699,8 +699,8 @@ class _ProductDetailsCard extends StatelessWidget {
     return Column(
       children: [
         Container(
-          margin: const EdgeInsets.symmetric(vertical: 8),
-          padding: const EdgeInsets.all(14),
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(18),
@@ -718,9 +718,9 @@ class _ProductDetailsCard extends StatelessWidget {
             children: [
               const Text(
                 'Items',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               if (products.isEmpty)
                 const Text('No products available')
               else
@@ -735,7 +735,8 @@ class _ProductDetailsCard extends StatelessWidget {
                         canTrackProduct:
                             !order.trackOrder && products[index].trackProduct,
                         onCancelPressed: () => onCancelPressed(products[index]),
-                        onProductPressed: () => onProductPressed(products[index]),
+                        onProductPressed: () =>
+                            onProductPressed(products[index]),
                         onTrackPressed: () {
                           Navigator.of(context).pushNamed(
                             '/order/track',
@@ -755,7 +756,7 @@ class _ProductDetailsCard extends StatelessWidget {
                           ),
                         ),
                       if (index != products.length - 1)
-                        Divider(color: Colors.grey.shade200, height: 28),
+                        Divider(color: Colors.grey.shade200, height: 16),
                     ],
                   ],
                 ),
@@ -822,17 +823,17 @@ class _ProductLineItem extends StatelessWidget {
             'Expected Delivery time: $deliveryTime',
             style: TextStyle(
               color: Colors.grey.shade800,
-              fontSize: 18,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
         ],
         InkWell(
           onTap: product.productId > 0 ? onProductPressed : null,
           borderRadius: BorderRadius.circular(14),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
+            padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -852,7 +853,7 @@ class _ProductLineItem extends StatelessWidget {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 15,
+                              fontSize: 14,
                               height: 1.18,
                               fontWeight: FontWeight.w700,
                             ),
@@ -861,13 +862,13 @@ class _ProductLineItem extends StatelessWidget {
                             Text(
                               _productVariantLabel(product),
                               style: const TextStyle(
-                                fontSize: 13,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -881,7 +882,7 @@ class _ProductLineItem extends StatelessWidget {
                             value: product.totalPrice,
                             emphasize: true,
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           Align(
                             alignment: Alignment.centerLeft,
                             child: _StatusChip(label: statusLabel),
@@ -895,7 +896,7 @@ class _ProductLineItem extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 6),
         _OrderItemActionRow(
           deliveredDate: deliveredDate,
           cancelReason: cancelReason,
@@ -906,7 +907,7 @@ class _ProductLineItem extends StatelessWidget {
           onTrackPressed: onTrackPressed,
         ),
         if (canReview && product.productId > 0) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 6),
           _OrderReviewComposer(
             productId: product.productId,
             productName:
@@ -940,14 +941,15 @@ class _WideCancelOrderButton extends StatelessWidget {
       width: double.infinity,
       child: OutlinedButton.icon(
         onPressed: onPressed,
-        icon: const Icon(Icons.close_rounded, size: 19),
+        icon: const Icon(Icons.close_rounded, size: 16),
         label: const Text('Cancel Order'),
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size.fromHeight(40),
+          tapTargetSize: MaterialTapTargetSize.padded,
           foregroundColor: Colors.red.shade700,
           side: BorderSide(color: Colors.red.shade200),
           backgroundColor: const Color(0xffFFF7F7),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -999,7 +1001,7 @@ class _PriceMetaText extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: textColor,
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
@@ -1039,7 +1041,7 @@ class _QtyMetaText extends StatelessWidget {
           'Qty: $quantity',
           style: TextStyle(
             color: Colors.grey.shade800,
-            fontSize: 13,
+            fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -1289,7 +1291,7 @@ class _StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = _statusColor(label);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: color.withOpacity(0.11),
         borderRadius: BorderRadius.circular(999),
@@ -2157,8 +2159,8 @@ class _OrderImage extends StatelessWidget {
     final url = imageUrl;
     if (url == null || url.isEmpty) {
       return Container(
-        height: 78,
-        width: 78,
+        height: 64,
+        width: 64,
         color: AppColors.greyWhiteColor,
         child: const Icon(Icons.image_not_supported_outlined),
       );
@@ -2168,13 +2170,13 @@ class _OrderImage extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       child: Image.network(
         url,
-        height: 78,
-        width: 78,
+        height: 64,
+        width: 64,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) {
           return Container(
-            height: 78,
-            width: 78,
+            height: 64,
+            width: 64,
             color: AppColors.greyWhiteColor,
             child: const Icon(Icons.image_not_supported_outlined),
           );
