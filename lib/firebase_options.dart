@@ -5,30 +5,26 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      return web;
+      throw UnsupportedError(
+        'Firebase is not configured for Web.',
+      );
     }
 
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return android;
       default:
-        return android;
+        throw UnsupportedError(
+          'Firebase is only configured for Android.',
+        );
     }
   }
 
-  static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyDrOYN83CAr0QcAe2oEZTVeCN7owWP6c1E',
-    appId: '1:523463840773:android:8194e1de4f5815e767786c',
-    messagingSenderId: '523463840773',
-    projectId: 'shopyiapp',
-    storageBucket: 'shopyiapp.firebasestorage.app',
-  );
-
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDrOYN83CAr0QcAe2oEZTVeCN7owWP6c1E',
-    appId: '1:523463840773:android:8194e1de4f5815e767786c',
-    messagingSenderId: '523463840773',
-    projectId: 'shopyiapp',
-    storageBucket: 'shopyiapp.firebasestorage.app',
+    apiKey: 'AIzaSyA1q9MCGclrg5vzPOwPoglOArVR5dFmLKY',
+    appId: '1:808532067254:android:72a49a6424bb4b706a3717',
+    messagingSenderId: '808532067254',
+    projectId: 'msyi-2026-1ebc7',
+    storageBucket: 'msyi-2026-1ebc7.firebasestorage.app',
   );
 }

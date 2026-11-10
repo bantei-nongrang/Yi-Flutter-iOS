@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "523463840773",
-    "project_id": "shopyiapp",
-    "storage_bucket": "shopyiapp.firebasestorage.app"
+    "project_number": "808532067254",
+    "project_id": "msyi-2026-1ebc7",
+    "storage_bucket": "msyi-2026-1ebc7.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:523463840773:android:8194e1de4f5815e767786c",
+        "mobilesdk_app_id": "1:808532067254:android:72a49a6424bb4b706a3717",
         "android_client_info": {
-          "package_name": "com.example.yi_app"
+          "package_name": "com.msyi.yi"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDrOYN83CAr0QcAe2oEZTVeCN7owWP6c1E"
+          "current_key": "AIzaSyA1q9MCGclrg5vzPOwPoglOArVR5dFmLKY"
         }
       ],
       "services": {

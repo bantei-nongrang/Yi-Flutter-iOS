@@ -1,4 +1,4 @@
-package com.example.yi_app
+package com.msyi.yi
 
 import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity
