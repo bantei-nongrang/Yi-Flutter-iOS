@@ -11,6 +11,7 @@ import 'package:yi_app/Services/notification_service.dart';
 import 'package:yi_app/UI/Widgets/Atoms/custom_button.dart';
 import 'package:yi_app/UI/Widgets/Atoms/custom_text_field.dart';
 import 'package:yi_app/app_colors.dart';
+import 'package:yi_app/phone_auth_messages.dart';
 
 class LoginwithMobileWidget extends StatefulWidget {
   const LoginwithMobileWidget({
@@ -82,7 +83,7 @@ class _LoginwithMobileWidgetState extends State<LoginwithMobileWidget> {
         phoneNumber: '+91$phoneNumber',
         timeout: const Duration(seconds: 60),
         verificationCompleted: (PhoneAuthCredential credential) async {
-          debugPrint('Firebase OTP auto verification completed');
+          debugPrint('[Firebase Phone Auth] verificationCompleted');
 
           try {
             final userCredential =
@@ -130,22 +131,27 @@ class _LoginwithMobileWidgetState extends State<LoginwithMobileWidget> {
         },
         verificationFailed: (FirebaseAuthException exception) {
           debugPrint(
-            'Firebase OTP failed: ${exception.code} - ${exception.message}',
+            '[Firebase Phone Auth] verificationFailed: ${exception.code} - ${exception.message}',
           );
           if (!context.mounted) return;
           stopSendingOtp();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                exception.message ?? 'Failed to send OTP (${exception.code})',
+                phoneVerificationFailureMessage(exception),
               ),
             ),
           );
         },
         codeSent: (String verificationId, int? resendToken) {
-          debugPrint('Firebase OTP code sent');
+          debugPrint('[Firebase Phone Auth] codeSent');
           if (!context.mounted) return;
           stopSendingOtp();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(verificationCodeSentMessage(phoneNumber)),
+            ),
+          );
           Navigator.of(context).popAndPushNamed(
             '/otp/verify',
             arguments: {
@@ -156,7 +162,7 @@ class _LoginwithMobileWidgetState extends State<LoginwithMobileWidget> {
           );
         },
         codeAutoRetrievalTimeout: (String verificationId) {
-          debugPrint('Firebase OTP auto retrieval timeout');
+          debugPrint('[Firebase Phone Auth] codeAutoRetrievalTimeout');
           if (!context.mounted) return;
           stopSendingOtp();
           ScaffoldMessenger.of(context).showSnackBar(

@@ -41,3 +41,11 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Android signing credentials and private keystores (at any repository depth).
+key.properties
+key.properties.*
+*.jks
+*.keystore
+*.p12
+*.pfx

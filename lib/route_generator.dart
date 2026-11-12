@@ -27,6 +27,7 @@ import 'package:yi_app/Screens/product_detail_screen.dart';
 import 'package:yi_app/Screens/product_search_screen.dart';
 import 'package:yi_app/Screens/products_screen.dart';
 import 'package:yi_app/Screens/profile_screen.dart';
+import 'package:yi_app/Screens/privacy_policy_screen.dart';
 import 'package:yi_app/Screens/suggestion_box_screen.dart';
 import 'package:yi_app/Screens/user_address_screen.dart';
 import 'package:yi_app/Screens/user_cart_screen.dart';
@@ -235,6 +236,11 @@ class AppRouter {
             heading: 'FAQ',
             content: faqContent,
           ),
+          animationDirection: AnimationDirection.rightToLeft,
+        );
+      case '/app/privacy-policy':
+        return ScalePageRoute(
+          builder: (_) => const PrivacyPolicyScreen(),
           animationDirection: AnimationDirection.rightToLeft,
         );
       case '/app/return-policy':

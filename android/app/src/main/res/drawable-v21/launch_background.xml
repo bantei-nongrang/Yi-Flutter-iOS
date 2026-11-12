@@ -2,11 +2,12 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@android:color/black" />
     <item
-        android:width="138dp"
-        android:height="144dp"
+        android:width="240dp"
+        android:height="240dp"
         android:gravity="center">
         <bitmap
+            android:filter="true"
             android:gravity="fill"
-            android:src="@drawable/launch_logo_centered" />
+            android:src="@drawable/yi_splash_padded" />
     </item>
 </layer-list>

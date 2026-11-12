@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 class AuthApiService {
   AuthApiService({Dio? dio}) : _dio = dio ?? Dio();
@@ -30,6 +31,54 @@ class AuthApiService {
   );
 
   final Dio _dio;
+
+  Future<void> deleteAccount({required String sanctumToken}) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        '$apiBaseUrl/customer/delete-account',
+        options: _authOptions(sanctumToken).copyWith(
+          sendTimeout: const Duration(seconds: 30),
+          receiveTimeout: const Duration(seconds: 30),
+          followRedirects: false,
+        ),
+      );
+      final code = response.statusCode ?? 0;
+      final body = response.data;
+      if (code < 200 ||
+          code >= 300 ||
+          code == 202 ||
+          body is! Map ||
+          body['success'] != true) {
+        throw DioException(
+          requestOptions: response.requestOptions,
+          response: response,
+          type: DioExceptionType.badResponse,
+          message: 'Account deletion was not confirmed.',
+        );
+      }
+      _logDeletionResponse(response);
+    } on DioException catch (error) {
+      _logDeletionResponse(error.response, failure: error.type);
+      rethrow;
+    }
+  }
+
+  void _logDeletionResponse(Response<dynamic>? response,
+      {DioExceptionType? failure}) {
+    if (!kDebugMode) return;
+    final body = response?.data;
+    // Log only allowlisted metadata; raw messages and payloads may contain
+    // tokens, personal information or server stack traces.
+    final success =
+        body is Map && body['success'] is bool ? body['success'] as bool : null;
+    debugPrint(
+      'Delete account POST /customer/delete-account: '
+      'HTTP ${response?.statusCode ?? "unavailable"}; '
+      'responseIsObject=${body is Map}; success=$success; '
+      'hasErrors=${body is Map && body['errors'] != null}; '
+      'failure=${failure?.name ?? "none"}',
+    );
+  }
 
   Future<Response<dynamic>> registerUser({
     required String name,

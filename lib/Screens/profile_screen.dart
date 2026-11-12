@@ -7,6 +7,9 @@ import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/app_colors.dart';
 
 import '../UI/Widgets/Organisms/cupertino_logout_dialog.dart';
+import '../UI/Widgets/Organisms/delete_account_sheet.dart';
+import 'package:provider/provider.dart';
+import '../Providers/cart_provider.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -104,6 +107,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _isLoadingProfile = false;
       });
     }
+  }
+
+  void _showDeleteAccountSheet() {
+    final cart = context.read<CartProvider>();
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => DeleteAccountSheet(
+        authApiService: _authApiService,
+        tokenStorage: _authTokenStorage,
+        cart: cart,
+      ),
+    );
   }
 
   Future<void> _showEditProfileDialog() async {
@@ -429,6 +452,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onTap: () => Navigator.of(context).pushNamed('/app/faq'),
                 ),
                 _ProfileMenuRow(
+                  icon: Icons.privacy_tip_outlined,
+                  title: 'Privacy Policy',
+                  subtitle: 'How we use and protect your data',
+                  onTap: () =>
+                      Navigator.of(context).pushNamed('/app/privacy-policy'),
+                ),
+                _ProfileMenuRow(
                   icon: Icons.assignment_return_outlined,
                   title: 'Return Policy',
                   subtitle: 'View our return policy',
@@ -449,6 +479,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     context: context,
                     builder: (_) => const CupertinoLogoutDialog(),
                   ),
+                ),
+                _ProfileMenuRow(
+                  icon: Icons.delete_outline_rounded,
+                  title: 'Delete Account',
+                  subtitle: 'Permanently delete your account',
+                  foregroundColor: Colors.red,
+                  showDivider: false,
+                  onTap: _showDeleteAccountSheet,
                 ),
               ],
             ),
@@ -547,13 +585,14 @@ class _ProfileSection extends StatelessWidget {
 }
 
 class _ProfileMenuRow extends StatelessWidget {
-  const _ProfileMenuRow({required this.icon, required this.title, required this.subtitle, required this.onTap, this.showDivider = true});
+  const _ProfileMenuRow({required this.icon, required this.title, required this.subtitle, required this.onTap, this.showDivider = true, this.foregroundColor});
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
   final bool showDivider;
+  final Color? foregroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -572,14 +611,14 @@ class _ProfileMenuRow extends StatelessWidget {
                     width: 38,
                     height: 38,
                     decoration: const BoxDecoration(color: Color(0xffF1F2F3), shape: BoxShape.circle),
-                    child: Icon(icon, size: 19, color: Color(0xff353535)),
+                    child: Icon(icon, size: 19, color: foregroundColor ?? const Color(0xff353535)),
                   ),
                   const SizedBox(width: 13),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: foregroundColor)),
                         const SizedBox(height: 2),
                         Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontWeight: FontWeight.w500)),
                       ],

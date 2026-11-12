@@ -215,9 +215,11 @@ class _NameEntryScreenState extends State<NameEntryScreen> {
                 const Spacer(),
                 ElevatedButton(
                   onPressed: _isSaving ? null : _continueToHome,
-                  style: TextButton.styleFrom(
+                  style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryGreenColor,
                     foregroundColor: Colors.white,
+                    disabledBackgroundColor: AppColors.primaryGreenColor,
+                    disabledForegroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: const RoundedRectangleBorder(
                       borderRadius: BorderRadius.all(Radius.circular(10.0)),

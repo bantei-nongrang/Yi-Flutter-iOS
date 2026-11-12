@@ -10,6 +10,7 @@ import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/notification_service.dart';
 import 'package:yi_app/UI/Widgets/Atoms/custom_text_field.dart';
 import 'package:yi_app/app_colors.dart';
+import 'package:yi_app/phone_auth_messages.dart';
 
 class OTPVerificationScreen extends StatefulWidget {
   const OTPVerificationScreen({super.key, this.data});
@@ -129,6 +130,7 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
         phoneNumber: '+91${widget.data['phoneNumber']}',
         forceResendingToken: _resendToken,
         verificationCompleted: (PhoneAuthCredential credential) async {
+          debugPrint('[Firebase Phone Auth] verificationCompleted (resend)');
           final userCredential =
               await FirebaseAuth.instance.signInWithCredential(credential);
 
@@ -139,17 +141,21 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
           );
         },
         verificationFailed: (FirebaseAuthException exception) {
+          debugPrint(
+            '[Firebase Phone Auth] verificationFailed (resend): ${exception.code} - ${exception.message}',
+          );
           if (!mounted) return;
           setState(() {
             _isResendingOtp = false;
           });
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(exception.message ?? 'Failed to resend OTP'),
+              content: Text(phoneVerificationFailureMessage(exception)),
             ),
           );
         },
         codeSent: (String verificationId, int? resendToken) {
+          debugPrint('[Firebase Phone Auth] codeSent (resend)');
           if (!mounted) return;
           setState(() {
             _verificationId = verificationId;
@@ -161,8 +167,16 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
             _timer.cancel();
           }
           _startTimer();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                verificationCodeSentMessage(widget.data['phoneNumber'].toString()),
+              ),
+            ),
+          );
         },
         codeAutoRetrievalTimeout: (String verificationId) {
+          debugPrint('[Firebase Phone Auth] codeAutoRetrievalTimeout (resend)');
           _verificationId = verificationId;
         },
       );
@@ -289,9 +303,9 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const Text("We've sent a verification code to "),
               Text(
-                "+91 ${widget.data['phoneNumber']}",
+                verificationCodeSentMessage(widget.data['phoneNumber'].toString()),
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                 ),

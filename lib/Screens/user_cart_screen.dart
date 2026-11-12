@@ -238,9 +238,7 @@ class _CartScreenState extends State<CartScreen> {
             else ...[
               const _SectionTitle(title: 'Choose delivery address'),
               if (_addresses.isEmpty)
-                const _MessageCard(
-                  message: 'No saved address found.',
-                )
+                const _EmptyAddressCard()
               else
                 for (final address in visibleAddresses)
                   _AddressChoiceTile(
@@ -254,6 +252,11 @@ class _CartScreenState extends State<CartScreen> {
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: _addNewAddress,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: AppColors.scaffoldBackgroundColor,
+                  foregroundColor: AppColors.primaryColor,
+                  side: const BorderSide(color: AppColors.primaryColor),
+                ),
                 icon: const Icon(Icons.add_location_alt_outlined),
                 label: const Text('Add new address'),
               ),
@@ -264,8 +267,10 @@ class _CartScreenState extends State<CartScreen> {
                 child: ElevatedButton(
                   onPressed: canContinue ? _continueToCart : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryGreenColor,
-                    foregroundColor: Colors.white,
+                    backgroundColor: AppColors.primaryColor,
+                    foregroundColor: AppColors.scaffoldBackgroundColor,
+                    disabledBackgroundColor: const Color(0xFFF2F2F2),
+                    disabledForegroundColor: Colors.grey,
                   ),
                   child: Text(_isSelectionMode ? 'Use Address' : 'Continue'),
                 ),
@@ -383,6 +388,44 @@ class _AddressChoiceTile extends StatelessWidget {
         ),
         subtitle: Text(address.summary),
         controlAffinity: ListTileControlAffinity.leading,
+      ),
+    );
+  }
+}
+
+class _EmptyAddressCard extends StatelessWidget {
+  const _EmptyAddressCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      color: AppColors.scaffoldBackgroundColor,
+      alignment: Alignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: Color(0xFFF2F2F2),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.home_outlined,
+              size: 32,
+              color: AppColors.primaryColor,
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'No saved addresses yet.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.primaryColor),
+          ),
+        ],
       ),
     );
   }

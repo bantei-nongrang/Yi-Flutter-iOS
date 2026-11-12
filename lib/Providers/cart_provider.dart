@@ -371,8 +371,7 @@ class CartProvider extends ChangeNotifier {
   }
 
   void clear() {
-    if (_items.isEmpty) return;
-
+    // Invalidate in-flight reads even when the current basket is empty.
     _items.clear();
     _localChangeVersion++;
     notifyListeners();

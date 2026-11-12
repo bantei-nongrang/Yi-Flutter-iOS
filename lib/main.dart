@@ -20,19 +20,47 @@ import 'package:yi_app/product_deep_link.dart';
 final Set<String> _handledProductLinks = <String>{};
 const _productLinkChannel = MethodChannel('com.example.yi_app/product_links');
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await startApplication();
+}
 
-  try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-  } on FirebaseException catch (exception) {
-    debugPrint('Firebase initialization failed: ${exception.message}');
-  } on PlatformException catch (exception) {
-    debugPrint('Firebase initialization failed: ${exception.message}');
+// Injectable startup boundaries let tests exercise recovery without native SDKs.
+@visibleForTesting
+Future<void> startApplication({
+  Future<void> Function()? initializeFirebase,
+  Future<void> Function()? startApp,
+}) async {
+  final initialize = initializeFirebase ??
+      () async {
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        );
+      };
+  final continueStartup = startApp ?? _startApp;
+  if (!await _initializeFirebase(initialize)) {
+    runApp(_StartupRecoveryApp(
+      initializeFirebase: initialize,
+      startApp: continueStartup,
+    ));
+    return;
   }
 
+  await continueStartup();
+}
+
+Future<bool> _initializeFirebase(Future<void> Function() initialize) async {
+  try {
+    await initialize();
+    return true;
+  } catch (_) {
+    // Do not include SDK exception details or credentials in startup logs.
+    debugPrint('Firebase initialization failed. Startup is waiting for retry.');
+    return false;
+  }
+}
+
+Future<void> _startApp() async {
   FirebaseMessaging.onBackgroundMessage(
     NotificationService.firebaseMessagingBackgroundHandler,
   );
@@ -71,6 +99,111 @@ void main() async {
   runApp(MainApp(initialRoute: initialRoute));
   _productLinkChannel.setMethodCallHandler(_handleProductLinkCall);
   unawaited(_completeStartup(savedSanctumToken));
+}
+
+class _StartupRecoveryApp extends StatefulWidget {
+  const _StartupRecoveryApp({
+    required this.initializeFirebase,
+    required this.startApp,
+  });
+
+  final Future<void> Function() initializeFirebase;
+  final Future<void> Function() startApp;
+
+  @override
+  State<_StartupRecoveryApp> createState() => _StartupRecoveryAppState();
+}
+
+class _StartupRecoveryAppState extends State<_StartupRecoveryApp> {
+  bool _retrying = false;
+
+  Future<void> _retry() async {
+    if (_retrying) return;
+    setState(() => _retrying = true);
+    final initialized = await _initializeFirebase(widget.initializeFirebase);
+    if (!mounted) return;
+    if (!initialized) {
+      setState(() => _retrying = false);
+      return;
+    }
+    await widget.startApp();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Yï',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.appTHeme,
+      // Keep incoming product routes for normal startup after recovery.
+      initialRoute: '/',
+      home: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(28),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: AppTheme.appTHeme.primaryColor,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.refresh_rounded, size: 40),
+                    ),
+                    const SizedBox(height: 28),
+                    Text(
+                      'Let’s try that again',
+                      textAlign: TextAlign.center,
+                      style: AppTheme.appTHeme.textTheme.displayMedium
+                          ?.copyWith(fontSize: 26),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Yï couldn’t get started. Please try again in a moment.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 16, color: Colors.black54),
+                    ),
+                    const SizedBox(height: 28),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _retrying ? null : _retry,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.appTHeme.primaryColor,
+                          foregroundColor: Colors.black,
+                          minimumSize: const Size.fromHeight(52),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: _retrying
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.black,
+                                  semanticsLabel: 'Starting Yï',
+                                ),
+                              )
+                            : const Text('Retry'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 Future<void> _handleProductLinkCall(MethodCall call) async {

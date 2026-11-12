@@ -13,13 +13,13 @@ void main() {
         theme: AppTheme.appTHeme,
         home: const Scaffold(
           body: Center(
-            child: Text('YÏ'),
+            child: Text('Yï'),
           ),
         ),
       ),
     );
 
-    expect(find.text('YÏ'), findsOneWidget);
+    expect(find.text('Yï'), findsOneWidget);
   });
 
   testWidgets('Home screen renders main content', (WidgetTester tester) async {
@@ -35,7 +35,11 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('YÏ'), findsOneWidget);
-    expect(find.text('Categories'), findsOneWidget);
+    expect(find.text('Yï'), findsOneWidget);
+    final navigation = tester.widget<BottomNavigationBar>(
+      find.byType(BottomNavigationBar),
+    );
+    expect(navigation.items.map((item) => item.label),
+        ['Home', 'Category', 'Wishlist', 'Cart']);
   });
 }

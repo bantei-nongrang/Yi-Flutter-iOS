@@ -144,6 +144,18 @@ class NotificationService {
     }
   }
 
+  Future<void> handleAccountDeletion() async {
+    _initialMessage = null;
+    _currentRoleTopic = null;
+    // Unlike logout, deletion also removes the device token and all topics.
+    // Propagate failures so cleanup can be retried without deleting again.
+    await Future.wait<void>([
+      for (final topic in _knownTopics) _messaging.unsubscribeFromTopic(topic),
+      _messaging.deleteToken(),
+      if (_localNotificationsReady) _localNotifications.cancelAll(),
+    ]);
+  }
+
   Future<void> processPendingInitialNotification() async {
     final message = _initialMessage;
     _initialMessage = null;

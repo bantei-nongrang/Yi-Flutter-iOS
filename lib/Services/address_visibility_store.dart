@@ -5,6 +5,8 @@ class AddressVisibilityStore {
 
   final Set<int> _hiddenAddressIds = <int>{};
 
+  void clear() => _hiddenAddressIds.clear();
+
   bool isHidden(int? addressId) {
     if (addressId == null) return false;
     return _hiddenAddressIds.contains(addressId);
