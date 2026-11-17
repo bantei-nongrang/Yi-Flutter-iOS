@@ -17,14 +17,16 @@ class ViewOrderInvoiceScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text("Invoice"),
       ),
-      body: path.isEmpty
-          ? const Center(child: Text('Invoice file is unavailable'))
-          : const PDF(
-              enableSwipe: true,
-              swipeHorizontal: true,
-              autoSpacing: false,
-              pageFling: false,
-            ).fromPath(path),
+      body: SafeArea(
+          top: false,
+          child: path.isEmpty
+              ? const Center(child: Text('Invoice file is unavailable'))
+              : const PDF(
+                  enableSwipe: true,
+                  swipeHorizontal: true,
+                  autoSpacing: false,
+                  pageFling: false,
+                ).fromPath(path)),
     );
   }
 }

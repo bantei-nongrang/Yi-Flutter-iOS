@@ -161,82 +161,83 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         surfaceTintColor: Colors.white,
         title: Text(title),
       ),
-      body: trackingId == null || trackingId <= 0
-          ? _buildEmptyState(
-              icon: Icons.location_off_outlined,
-              title: 'Tracking unavailable',
-              message:
-                  'This order item does not have a tracking ID yet.',
-            )
-          : FutureBuilder<OrderTrackingModel?>(
-              future: _trackingFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const AppListLoading(showImage: false);
-                }
+      body: SafeArea(
+          top: false,
+          child: trackingId == null || trackingId <= 0
+              ? _buildEmptyState(
+                  icon: Icons.location_off_outlined,
+                  title: 'Tracking unavailable',
+                  message: 'This order item does not have a tracking ID yet.',
+                )
+              : FutureBuilder<OrderTrackingModel?>(
+                  future: _trackingFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const AppListLoading(showImage: false);
+                    }
 
-                if (snapshot.hasError) {
-                  final error = snapshot.error;
-                  final message = error is DioException
-                      ? error.response?.data?.toString() ??
-                          'Failed to load tracking info'
-                      : error.toString();
+                    if (snapshot.hasError) {
+                      final error = snapshot.error;
+                      final message = error is DioException
+                          ? error.response?.data?.toString() ??
+                              'Failed to load tracking info'
+                          : error.toString();
 
-                  return _buildEmptyState(
-                    icon: Icons.error_outline,
-                    title: 'Could not load tracking',
-                    message: message,
-                    showRetry: true,
-                  );
-                }
+                      return _buildEmptyState(
+                        icon: Icons.error_outline,
+                        title: 'Could not load tracking',
+                        message: message,
+                        showRetry: true,
+                      );
+                    }
 
-                final tracking = snapshot.data;
-                if (tracking == null) {
-                  return _buildEmptyState(
-                    icon: Icons.local_shipping_outlined,
-                    title: 'No tracking data',
-                    message:
-                        'We could not find any courier updates for this item yet.',
-                    showRetry: true,
-                  );
-                }
+                    final tracking = snapshot.data;
+                    if (tracking == null) {
+                      return _buildEmptyState(
+                        icon: Icons.local_shipping_outlined,
+                        title: 'No tracking data',
+                        message:
+                            'We could not find any courier updates for this item yet.',
+                        showRetry: true,
+                      );
+                    }
 
-                return FutureBuilder<List<_TrackedLocationView>>(
-                  future: _resolveLocationViews(tracking.locations),
-                  builder: (context, locationSnapshot) {
-                    final locationViews = locationSnapshot.data ?? const [];
+                    return FutureBuilder<List<_TrackedLocationView>>(
+                      future: _resolveLocationViews(tracking.locations),
+                      builder: (context, locationSnapshot) {
+                        final locationViews = locationSnapshot.data ?? const [];
 
-                    return RefreshIndicator(
-                      onRefresh: () async {
-                        _retry();
-                        await _trackingFuture;
+                        return RefreshIndicator(
+                          onRefresh: () async {
+                            _retry();
+                            await _trackingFuture;
+                          },
+                          child: ListView(
+                            physics: const AlwaysScrollableScrollPhysics(
+                              parent: BouncingScrollPhysics(),
+                            ),
+                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+                            children: [
+                              _CourierCard(tracking: tracking),
+                              const SizedBox(height: 12),
+                              _MiniMapCard(
+                                locations: locationViews,
+                              ),
+                              const SizedBox(height: 12),
+                              _LatestLocationCard(
+                                location: locationViews.isNotEmpty
+                                    ? locationViews.last
+                                    : null,
+                              ),
+                              const SizedBox(height: 12),
+                              _LocationsCard(locations: locationViews),
+                            ],
+                          ),
+                        );
                       },
-                      child: ListView(
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
-                        ),
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
-                        children: [
-                          _CourierCard(tracking: tracking),
-                          const SizedBox(height: 12),
-                          _MiniMapCard(
-                            locations: locationViews,
-                          ),
-                          const SizedBox(height: 12),
-                          _LatestLocationCard(
-                            location: locationViews.isNotEmpty
-                                ? locationViews.last
-                                : null,
-                          ),
-                          const SizedBox(height: 12),
-                          _LocationsCard(locations: locationViews),
-                        ],
-                      ),
                     );
                   },
-                );
-              },
-            ),
+                )),
     );
   }
 
@@ -790,10 +791,10 @@ class _CourierPin extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.location_on,
-                color: AppColors.primaryGreenColor,
-                size: 20,
+              const Icon(
+                Icons.delivery_dining,
+                color: Color(0xFF15803D),
+                size: 40,
               ),
               const SizedBox(width: 6),
               const Text(

@@ -14,58 +14,60 @@ class _CartGiftScreenState extends State<CartGiftScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      body: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Image.asset("Assets/Images/gift.jpg"),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 20),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Add gifting Information",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Image.asset("Assets/Images/gift.jpg"),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 20),
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "Add gifting Information",
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 10),
+                        OrderAsGiftStepCard(
+                          title: "Choose Address",
+                          subtitle:
+                              "Choose the address you want to send the gift to",
+                        ),
+                        OrderAsGiftStepCard(
+                          title: "Choose Contact Number",
+                          subtitle:
+                              "We will send the tracking details to this number",
+                        ),
+                        OrderAsGiftStepCard(
+                          title: "Add a gift message",
+                          subtitle: "Add a personal message to your gift",
+                        ),
+                      ],
                     ),
-                    SizedBox(height: 10),
-                    OrderAsGiftStepCard(
-                      title: "Choose Address",
-                      subtitle:
-                          "Choose the address you want to send the gift to",
-                    ),
-                    OrderAsGiftStepCard(
-                      title: "Choose Contact Number",
-                      subtitle:
-                          "We will send the tracking details to this number",
-                    ),
-                    OrderAsGiftStepCard(
-                      title: "Add a gift message",
-                      subtitle: "Add a personal message to your gift",
-                    ),
-                  ],
+                  )
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: customTextButton(
+                  context,
+                  callback: () => Navigator.pop(context),
+                  title: "Continue",
+                  color: AppColors.primaryGreenColor,
                 ),
-              )
+              ),
             ],
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: customTextButton(
-              context,
-              callback: () => Navigator.pop(context),
-              title: "Continue",
-              color: AppColors.primaryGreenColor,
-            ),
-          ),
-        ],
-      ),
+          )),
     );
   }
 }

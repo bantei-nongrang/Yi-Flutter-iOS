@@ -575,62 +575,65 @@ class _CartPaymentScreenState extends State<CartPaymentScreen> {
           : null,
       body: Stack(
         children: [
-          RefreshIndicator(
-            onRefresh: _loadSummaryIfNeeded,
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                _SelectedAddressSummary(address: _address),
-                if (_isLoading)
-                  const CartSummaryLoading()
-                else if (_errorMessage != null)
-                  _MessageCard(
-                    message: _errorMessage!,
-                    actionLabel: 'Retry',
-                    onAction: _loadSummaryIfNeeded,
-                  )
-                else if (summary == null ||
-                    summary.items.isEmpty ||
-                    summary.summary == null)
-                  SizedBox(
-                    height: MediaQuery.sizeOf(context).height * 0.65,
-                    child: const Center(
-                      child: _EmptyCartState(),
-                    ),
-                  )
-                else ...[
-                  if (!summary.canDeliver)
-                    DeliveryAreaNotice(
-                      summary: priceSummary,
-                      onChangeAddress: () => Navigator.of(context).pop(),
-                    ),
-                  CartPriceDetailWidget(
-                    summary: summary.summary,
-                    items: cartItems,
-                  ),
-                  if (hasOutOfStockItems)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: _MessageCard(
-                        message: 'Some items are out of stock',
+          SafeArea(
+              top: false,
+              child: RefreshIndicator(
+                onRefresh: _loadSummaryIfNeeded,
+                child: ListView(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    _SelectedAddressSummary(address: _address),
+                    if (_isLoading)
+                      const CartSummaryLoading()
+                    else if (_errorMessage != null)
+                      _MessageCard(
+                        message: _errorMessage!,
+                        actionLabel: 'Retry',
+                        onAction: _loadSummaryIfNeeded,
+                      )
+                    else if (summary == null ||
+                        summary.items.isEmpty ||
+                        summary.summary == null)
+                      SizedBox(
+                        height: MediaQuery.sizeOf(context).height * 0.65,
+                        child: const Center(
+                          child: _EmptyCartState(),
+                        ),
+                      )
+                    else ...[
+                      if (!summary.canDeliver)
+                        DeliveryAreaNotice(
+                          summary: priceSummary,
+                          onChangeAddress: () => Navigator.of(context).pop(),
+                        ),
+                      CartPriceDetailWidget(
+                        summary: summary.summary,
+                        items: cartItems,
                       ),
-                    ),
-                  const SizedBox(height: 10),
-                  _PaymentModeCard(
-                    value: _paymentMode,
-                    onChanged: (mode) {
-                      if (mode == null) return;
-                      setState(() {
-                        _paymentMode = mode;
-                      });
-                    },
-                  ),
-                  if (showFooter) const SizedBox(height: 16),
-                ],
-              ],
-            ),
-          ),
+                      if (hasOutOfStockItems)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 8),
+                          child: _MessageCard(
+                            message: 'Some items are out of stock',
+                          ),
+                        ),
+                      const SizedBox(height: 10),
+                      _PaymentModeCard(
+                        value: _paymentMode,
+                        onChanged: (mode) {
+                          if (mode == null) return;
+                          setState(() {
+                            _paymentMode = mode;
+                          });
+                        },
+                      ),
+                      if (showFooter) const SizedBox(height: 16),
+                    ],
+                  ],
+                ),
+              )),
           if (_showOrderAnimation) const _OrderPlacementOverlay(),
         ],
       ),
@@ -724,7 +727,7 @@ class _CartPaymentFooter extends StatelessWidget {
             ElevatedButton(
               onPressed: isDisabled ? null : onPlaceOrder,
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryGreenColor,
+                backgroundColor: const Color(0xFF15803D),
                 foregroundColor: Colors.white,
                 disabledBackgroundColor: Colors.grey.shade300,
                 disabledForegroundColor: Colors.grey.shade600,

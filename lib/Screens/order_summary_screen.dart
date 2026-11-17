@@ -369,132 +369,136 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
         surfaceTintColor: Colors.white,
         title: const Text('Order Details'),
       ),
-      body: !shouldAttemptResolution
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.receipt_long_outlined,
-                      size: 56,
-                      color: Colors.black38,
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Order details are unavailable',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'The notification did not include an order ID or order number that we could resolve.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey.shade700),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryGreenColor,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: const Text('Go back'),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : FutureBuilder<OrderDetailModel?>(
-              future: _orderDetailFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const AppListLoading();
-                }
-
-                if (snapshot.hasError) {
-                  final message = snapshot.error is DioException
-                      ? 'Failed to load order details'
-                      : snapshot.error.toString();
-
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            message,
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 8),
-                          TextButton(
-                            onPressed: _retry,
-                            style: TextButton.styleFrom(
-                              foregroundColor: AppColors.primaryColor,
-                            ),
-                            child: const Text('Retry'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-
-                final order = snapshot.data;
-                if (order == null) {
-                  return const Center(
-                    child: Text('Could not resolve this order'),
-                  );
-                }
-
-                return Stack(
-                  children: [
-                    ListView(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 10,
-                        horizontal: 10,
-                      ),
-                      physics: const BouncingScrollPhysics(),
+      body: SafeArea(
+          top: false,
+          child: !shouldAttemptResolution
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        _OrderHeader(order: order),
-                        if (_isOrderFullyDelivered(order))
-                          _InvoiceDownloadCard(
-                            isDownloading: _isDownloadingInvoice,
-                            onDownloadPressed: () => _downloadInvoice(order),
-                          ),
-                        if (order.trackOrder && !_isOrderFullyDelivered(order))
-                          _TrackOrderButton(
-                            onPressed: () {
-                              Navigator.of(context).pushNamed(
-                                '/order/track',
-                                arguments: {
-                                  'order_id': order.orderId,
-                                  'product_name': 'Order ${order.orderNo}',
-                                },
-                              );
-                            },
-                          ),
-                        _ProductDetailsCard(
-                          order: order,
-                          currentUserName: _currentUserName,
-                          onCancelPressed: _showCancelDialog,
-                          onProductPressed: _openProductDetail,
+                        const Icon(
+                          Icons.receipt_long_outlined,
+                          size: 56,
+                          color: Colors.black38,
                         ),
-                        _BillDetailsCard(summary: order.summary),
-                        _PaymentMethodCard(order: order),
-                        _AddressCard(address: order.address),
-                        const SizedBox(height: 100),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Order details are unavailable',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'The notification did not include an order ID or order number that we could resolve.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.grey.shade700),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primaryGreenColor,
+                            foregroundColor: Colors.white,
+                          ),
+                          child: const Text('Go back'),
+                        ),
                       ],
                     ),
-                  ],
-                );
-              },
-            ),
+                  ),
+                )
+              : FutureBuilder<OrderDetailModel?>(
+                  future: _orderDetailFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const AppListLoading();
+                    }
+
+                    if (snapshot.hasError) {
+                      final message = snapshot.error is DioException
+                          ? 'Failed to load order details'
+                          : snapshot.error.toString();
+
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                message,
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 8),
+                              TextButton(
+                                onPressed: _retry,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.primaryColor,
+                                ),
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+
+                    final order = snapshot.data;
+                    if (order == null) {
+                      return const Center(
+                        child: Text('Could not resolve this order'),
+                      );
+                    }
+
+                    return Stack(
+                      children: [
+                        ListView(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 10,
+                            horizontal: 10,
+                          ),
+                          physics: const BouncingScrollPhysics(),
+                          children: [
+                            _OrderHeader(order: order),
+                            if (_isOrderFullyDelivered(order))
+                              _InvoiceDownloadCard(
+                                isDownloading: _isDownloadingInvoice,
+                                onDownloadPressed: () =>
+                                    _downloadInvoice(order),
+                              ),
+                            if (order.trackOrder &&
+                                !_isOrderFullyDelivered(order))
+                              _TrackOrderButton(
+                                onPressed: () {
+                                  Navigator.of(context).pushNamed(
+                                    '/order/track',
+                                    arguments: {
+                                      'order_id': order.orderId,
+                                      'product_name': 'Order ${order.orderNo}',
+                                    },
+                                  );
+                                },
+                              ),
+                            _ProductDetailsCard(
+                              order: order,
+                              currentUserName: _currentUserName,
+                              onCancelPressed: _showCancelDialog,
+                              onProductPressed: _openProductDetail,
+                            ),
+                            _BillDetailsCard(summary: order.summary),
+                            _PaymentMethodCard(order: order),
+                            _AddressCard(address: order.address),
+                            const SizedBox(height: 100),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                )),
     );
   }
 }

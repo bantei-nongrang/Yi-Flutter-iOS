@@ -193,21 +193,24 @@ class _CartScreenState extends State<CartScreen> {
         appBar: AppBar(
           title: const Text('Select Address'),
         ),
-        body: RefreshIndicator(
-          onRefresh: _loadAddresses,
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            children: [
-              _MessageCard(
-                message: _errorMessage!,
-                actionLabel: _needsLogin ? 'Login' : 'Retry',
-                onAction: _needsLogin
-                    ? () => Navigator.of(context).pushNamed('/login')
-                    : _loadAddresses,
+        body: SafeArea(
+            top: false,
+            child: RefreshIndicator(
+              onRefresh: _loadAddresses,
+              child: ListView(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                children: [
+                  _MessageCard(
+                    message: _errorMessage!,
+                    actionLabel: _needsLogin ? 'Login' : 'Retry',
+                    onAction: _needsLogin
+                        ? () => Navigator.of(context).pushNamed('/login')
+                        : _loadAddresses,
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            )),
       );
     }
 
@@ -228,57 +231,60 @@ class _CartScreenState extends State<CartScreen> {
       appBar: AppBar(
         title: const Text('Select Address'),
       ),
-      body: RefreshIndicator(
-        onRefresh: _loadAddresses,
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          children: [
-            if (_isLoading)
-              const AddressLoadingList()
-            else ...[
-              const _SectionTitle(title: 'Choose delivery address'),
-              if (_addresses.isEmpty)
-                const _EmptyAddressCard()
-              else
-                for (final address in visibleAddresses)
-                  _AddressChoiceTile(
-                    address: address,
-                    selected: _selectedAddress?.id == address.id,
-                    disabled: _isAddressDisabled(address),
-                    showDefaultBadge: _isDefaultAddress(address),
-                    onSelected: () => _selectAddress(address),
-                    onEdit: () => _editAddress(address),
+      body: SafeArea(
+          top: false,
+          child: RefreshIndicator(
+            onRefresh: _loadAddresses,
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              children: [
+                if (_isLoading)
+                  const AddressLoadingList()
+                else ...[
+                  const _SectionTitle(title: 'Choose delivery address'),
+                  if (_addresses.isEmpty)
+                    const _EmptyAddressCard()
+                  else
+                    for (final address in visibleAddresses)
+                      _AddressChoiceTile(
+                        address: address,
+                        selected: _selectedAddress?.id == address.id,
+                        disabled: _isAddressDisabled(address),
+                        showDefaultBadge: _isDefaultAddress(address),
+                        onSelected: () => _selectAddress(address),
+                        onEdit: () => _editAddress(address),
+                      ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _addNewAddress,
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: AppColors.scaffoldBackgroundColor,
+                      foregroundColor: AppColors.primaryColor,
+                      side: const BorderSide(color: AppColors.primaryColor),
+                    ),
+                    icon: const Icon(Icons.add_location_alt_outlined),
+                    label: const Text('Add new address'),
                   ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _addNewAddress,
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: AppColors.scaffoldBackgroundColor,
-                  foregroundColor: AppColors.primaryColor,
-                  side: const BorderSide(color: AppColors.primaryColor),
-                ),
-                icon: const Icon(Icons.add_location_alt_outlined),
-                label: const Text('Add new address'),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                color: Colors.white,
-                child: ElevatedButton(
-                  onPressed: canContinue ? _continueToCart : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryColor,
-                    foregroundColor: AppColors.scaffoldBackgroundColor,
-                    disabledBackgroundColor: const Color(0xFFF2F2F2),
-                    disabledForegroundColor: Colors.grey,
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    color: Colors.white,
+                    child: ElevatedButton(
+                      onPressed: canContinue ? _continueToCart : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryColor,
+                        foregroundColor: AppColors.scaffoldBackgroundColor,
+                        disabledBackgroundColor: const Color(0xFFF2F2F2),
+                        disabledForegroundColor: Colors.grey,
+                      ),
+                      child:
+                          Text(_isSelectionMode ? 'Use Address' : 'Continue'),
+                    ),
                   ),
-                  child: Text(_isSelectionMode ? 'Use Address' : 'Continue'),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
+                ],
+              ],
+            ),
+          )),
     );
   }
 

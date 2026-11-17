@@ -99,58 +99,61 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ),
         ],
       ),
-      body: Stack(
-        children: [
-          Row(
+      body: SafeArea(
+          top: false,
+          child: Stack(
             children: [
-              if (showSubCategoryList) ...[
-                Expanded(
-                  flex: 1,
-                  child: Container(
-                    color: Colors.white,
-                    height: MediaQuery.of(context).size.height,
-                    child: SubCategoryList(
-                      categoryId: widget.categoryId,
-                      subCategoriesFuture: _subCategoriesFuture,
-                      selectedSubCategoryId: _selectedSubCategoryId,
-                      onRetry: () => setState(_loadSubCategories),
-                      onSubCategorySelected: (subCategory) {
-                        _selectSubCategory(subCategory.id);
-                      },
+              Row(
+                children: [
+                  if (showSubCategoryList) ...[
+                    Expanded(
+                      flex: 1,
+                      child: Container(
+                        color: Colors.white,
+                        height: MediaQuery.of(context).size.height,
+                        child: SubCategoryList(
+                          categoryId: widget.categoryId,
+                          subCategoriesFuture: _subCategoriesFuture,
+                          selectedSubCategoryId: _selectedSubCategoryId,
+                          onRetry: () => setState(_loadSubCategories),
+                          onSubCategorySelected: (subCategory) {
+                            _selectSubCategory(subCategory.id);
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(
+                      width: 10,
+                    ),
+                  ],
+                  Expanded(
+                    flex: showSubCategoryList ? 4 : 1,
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(vertical: 10),
+                      height: MediaQuery.of(context).size.height,
+                      child: ProductsGrid(
+                        subCategoryId: _selectedSubCategoryId,
+                        subCategoriesFuture: _subCategoriesFuture,
+                        onSubCategoriesRetry: () =>
+                            setState(_loadSubCategories),
+                        categoryName: widget.categoryName,
+                        hasSubCategoryRail: showSubCategoryList,
+                        scrollController: _productsScrollController,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(
-                  width: 10,
-                ),
-              ],
-              Expanded(
-                flex: showSubCategoryList ? 4 : 1,
-                child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 10),
-                  height: MediaQuery.of(context).size.height,
-                  child: ProductsGrid(
-                    subCategoryId: _selectedSubCategoryId,
-                    subCategoriesFuture: _subCategoriesFuture,
-                    onSubCategoriesRetry: () => setState(_loadSubCategories),
-                    categoryName: widget.categoryName,
-                    hasSubCategoryRail: showSubCategoryList,
-                    scrollController: _productsScrollController,
+                  const SizedBox(
+                    width: 10,
                   ),
-                ),
+                ],
               ),
-              const SizedBox(
-                width: 10,
+              const BottomStickyContainer(),
+              ScrollToTopButton(
+                controller: _productsScrollController,
+                bottomOffset: 82,
               ),
             ],
-          ),
-          const BottomStickyContainer(),
-          ScrollToTopButton(
-            controller: _productsScrollController,
-            bottomOffset: 82,
-          ),
-        ],
-      ),
+          )),
     );
   }
 }

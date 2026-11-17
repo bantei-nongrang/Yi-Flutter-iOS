@@ -240,14 +240,11 @@ class _HomeAppLogo extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(
-            'Yï',
-            style: GoogleFonts.spaceMono(
-              fontSize: 27,
-              fontWeight: FontWeight.w600,
-              color: Colors.black,
-              height: 0.9,
-            ),
+          Image.asset(
+            'Assets/homelogo.png',
+            height: 36,
+            fit: BoxFit.contain,
+            semanticLabel: 'Y\u00ef',
           ),
           const SizedBox(width: 12),
           Container(
@@ -255,7 +252,7 @@ class _HomeAppLogo extends StatelessWidget {
             height: 25,
             color: const Color(0xffD8D8D8),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 10),
           const _ByUsWordmark(),
         ],
       ),

@@ -9,54 +9,57 @@ class FloatingActionButtonWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(10.0),
-          ),
-          height: double.infinity,
-          child: const CustomScrollView(
-            physics: BouncingScrollPhysics(),
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.all(8.0),
-                  child: Text(
-                    'Shop By Categories',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20,
+    return SafeArea(
+        top: false,
+        child: Stack(
+          children: [
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10.0),
+              ),
+              height: double.infinity,
+              child: const CustomScrollView(
+                physics: BouncingScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.all(8.0),
+                      child: Text(
+                        'Shop By Categories',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 20,
+                        ),
+                      ),
                     ),
+                  ),
+                  HomeScreenCateogoryWidget(),
+                  SliverToBoxAdapter(child: SizedBox(height: 72)),
+                ],
+              ),
+            ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: FloatingActionButton(
+                  onPressed: () async {
+                    await Future<void>.delayed(Duration.zero);
+                    if (!context.mounted) return;
+
+                    Navigator.pop(context);
+                  },
+                  backgroundColor: const Color(0xff313132),
+                  child: const Icon(
+                    Icons.close,
+                    color: Colors.white,
                   ),
                 ),
               ),
-              HomeScreenCateogoryWidget(),
-            ],
-          ),
-        ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: FloatingActionButton(
-              onPressed: () async {
-                await Future<void>.delayed(Duration.zero);
-                if (!context.mounted) return;
-
-                Navigator.pop(context);
-              },
-              backgroundColor: const Color(0xff313132),
-              child: const Icon(
-                Icons.close,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        )
-      ],
-    );
+            )
+          ],
+        ));
   }
 }

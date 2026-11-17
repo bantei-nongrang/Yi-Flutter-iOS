@@ -281,80 +281,82 @@ class _LoginwithMobileWidgetState extends State<LoginwithMobileWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: MediaQuery.of(context).viewInsets,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 16,
-        ),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(18.0),
-            topRight: Radius.circular(18.0),
+    return SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: MediaQuery.of(context).viewInsets,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 16,
+            ),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(18.0),
+                topRight: Radius.circular(18.0),
+              ),
+            ),
+            child: Center(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Log in or Sign up',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(
+                    height: 10,
+                  ),
+                  customTextField(
+                    isPhoneNumberField: true,
+                    textEditingController: _textEditingController,
+                    prefix: "+91  ",
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return "Please enter a valid phone number";
+                      }
+                      if (value.length != 10) {
+                        return "Please enter a valid phone number";
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(
+                    height: 10,
+                  ),
+                  customTextButton(
+                    context,
+                    callback: () async {
+                      if (_isSendingOtp) return;
+                      await _authorizeWithPhoneNumber(context);
+                    },
+                    title: _isSendingOtp ? "Sending..." : "Continue",
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 110,
+                      vertical: 8,
+                    ),
+                    color: AppColors.primaryGreenColor,
+                  ),
+                  const SizedBox(
+                    height: 10,
+                  ),
+                  const Text(
+                    'By continuing, you agree to our terms of service and privacy policy',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey,
+                    ),
+                  )
+                ],
+              ),
+            ),
           ),
-        ),
-        child: Center(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Log in or Sign up',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(
-                height: 10,
-              ),
-              customTextField(
-                isPhoneNumberField: true,
-                textEditingController: _textEditingController,
-                prefix: "+91  ",
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return "Please enter a valid phone number";
-                  }
-                  if (value.length != 10) {
-                    return "Please enter a valid phone number";
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(
-                height: 10,
-              ),
-              customTextButton(
-                context,
-                callback: () async {
-                  if (_isSendingOtp) return;
-                  await _authorizeWithPhoneNumber(context);
-                },
-                title: _isSendingOtp ? "Sending..." : "Continue",
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 110,
-                  vertical: 8,
-                ),
-                color: AppColors.primaryGreenColor,
-              ),
-              const SizedBox(
-                height: 10,
-              ),
-              const Text(
-                'By continuing, you agree to our terms of service and privacy policy',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey,
-                ),
-              )
-            ],
-          ),
-        ),
-      ),
-    );
+        ));
   }
 }
