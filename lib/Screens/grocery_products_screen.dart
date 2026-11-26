@@ -38,51 +38,54 @@ class _GroceryProductsScreenState extends State<GroceryProductsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Groceries')),
-      body: Stack(
-        children: [
-          FutureBuilder<List<FrontPageProductModel>>(
-            future: _productsFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const ProductGridLoading();
-              }
-              if (snapshot.hasError) {
-                return Center(
-                  child: TextButton(
-                    onPressed: _retry,
-                    child: const Text('Failed to load groceries. Retry'),
-                  ),
-                );
-              }
+      body: SafeArea(
+          top: false,
+          child: Stack(
+            children: [
+              FutureBuilder<List<FrontPageProductModel>>(
+                future: _productsFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const ProductGridLoading();
+                  }
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: TextButton(
+                        onPressed: _retry,
+                        child: const Text('Failed to load groceries. Retry'),
+                      ),
+                    );
+                  }
 
               final products = snapshot.data ?? const [];
               if (products.isEmpty) {
                 return const Center(child: Text('No grocery products found'));
               }
 
-              return GridView.builder(
-                controller: _scrollController,
-                padding: const EdgeInsets.fromLTRB(8, 10, 8, 24),
-                physics: const BouncingScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                  mainAxisExtent: kFrontPageCardHeight,
-                ),
-                itemCount: products.length,
-                itemBuilder: (context, index) => Center(
-                  child: ProductCardForList(
-                    index: index,
-                    product: products[index],
-                  ),
-                ),
-              );
-            },
-          ),
-          ScrollToTopButton(controller: _scrollController),
-        ],
-      ),
+                  return GridView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(8, 10, 8, 24),
+                    physics: const BouncingScrollPhysics(),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
+                      mainAxisExtent: kFrontPageCardHeight,
+                    ),
+                    itemCount: products.length,
+                    itemBuilder: (context, index) => Center(
+                      child: ProductCardForList(
+                        index: index,
+                        product: products[index],
+                      ),
+                    ),
+                  );
+                },
+              ),
+              ScrollToTopButton(controller: _scrollController),
+            ],
+          )),
     );
   }
 }

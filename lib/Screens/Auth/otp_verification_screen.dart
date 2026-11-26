@@ -75,28 +75,28 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
           content: Text(exception.message ?? 'Invalid OTP'),
         ),
       );
-      } on DioException catch (exception) {
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              exception.response?.data?['message']?.toString() ??
-                  'Failed to log in. Please try again.',
-            ),
+    } on DioException catch (exception) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            exception.response?.data?['message']?.toString() ??
+                'Failed to log in. Please try again.',
           ),
-        );
-      } on StateError catch (exception) {
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(exception.message),
-          ),
-        );
-      } finally {
-        if (mounted) {
-          setState(() {
-            _isVerifyingOtp = false;
-          });
+        ),
+      );
+    } on StateError catch (exception) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(exception.message),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isVerifyingOtp = false;
+        });
       }
     }
   }
@@ -294,82 +294,86 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
       appBar: AppBar(
         title: const Text('OTP verification'),
       ),
-      body: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 16,
-        ),
-        child: Center(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                verificationCodeSentMessage(widget.data['phoneNumber'].toString()),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                ),
+      body: SafeArea(
+          top: false,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 16,
+            ),
+            child: Center(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(
+                    verificationCodeSentMessage(
+                        widget.data['phoneNumber'].toString()),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(
+                    height: 10,
+                  ),
+                  const Text("Enter the code below to verify your account"),
+                  const SizedBox(
+                    height: 10,
+                  ),
+                  customTextField(
+                    hintText: "Please enter OTP",
+                    isPhoneNumberField: true,
+                    maxLength: 6,
+                    textEditingController: _otpController,
+                    onFieldSubmitted: (value) {
+                      _verifyOTP(context, value ?? '');
+                      return null;
+                    },
+                  ),
+                  const SizedBox(
+                    height: 10,
+                  ),
+                  _timer.isActive
+                      ? Text(
+                          'Resend OTP in $_secondsRemaining',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        )
+                      : Container(),
+                  _timer.isActive == false
+                      ? TextButton(
+                          onPressed: _isResendingOtp ? null : _resendOTP,
+                          child: Text(
+                            _isResendingOtp ? "Resending..." : "Resend OTP",
+                            style: const TextStyle(
+                              color: AppColors.primaryGreenColor,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                        )
+                      : Container(),
+                  const SizedBox(
+                    height: 10,
+                  ),
+                  ElevatedButton(
+                    onPressed: _isVerifyingOtp
+                        ? null
+                        : () => _verifyOTP(context, _otpController.text),
+                    style: TextButton.styleFrom(
+                      backgroundColor: AppColors.primaryGreenColor,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: AppColors.primaryGreenColor,
+                      disabledForegroundColor: Colors.white,
+                    ),
+                    child:
+                        Text(_isVerifyingOtp ? 'Verifying...' : 'Verify OTP'),
+                  )
+                ],
               ),
-              const SizedBox(
-                height: 10,
-              ),
-              const Text("Enter the code below to verify your account"),
-              const SizedBox(
-                height: 10,
-              ),
-              customTextField(
-                hintText: "Please enter OTP",
-                isPhoneNumberField: true,
-                maxLength: 6,
-                textEditingController: _otpController,
-                onFieldSubmitted: (value) {
-                  _verifyOTP(context, value ?? '');
-                  return null;
-                },
-              ),
-              const SizedBox(
-                height: 10,
-              ),
-              _timer.isActive
-                  ? Text(
-                      'Resend OTP in $_secondsRemaining',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    )
-                  : Container(),
-              _timer.isActive == false
-                  ? TextButton(
-                      onPressed: _isResendingOtp ? null : _resendOTP,
-                      child: Text(
-                        _isResendingOtp ? "Resending..." : "Resend OTP",
-                        style: const TextStyle(
-                          color: AppColors.primaryGreenColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                    )
-                  : Container(),
-              const SizedBox(
-                height: 10,
-              ),
-              ElevatedButton(
-                onPressed: _isVerifyingOtp
-                    ? null
-                    : () => _verifyOTP(context, _otpController.text),
-                style: TextButton.styleFrom(
-                  backgroundColor: AppColors.primaryGreenColor,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: AppColors.primaryGreenColor,
-                  disabledForegroundColor: Colors.white,
-                ),
-                child: Text(_isVerifyingOtp ? 'Verifying...' : 'Verify OTP'),
-              )
-            ],
-          ),
-        ),
-      ),
+            ),
+          )),
     );
   }
 }

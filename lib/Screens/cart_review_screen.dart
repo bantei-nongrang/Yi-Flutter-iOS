@@ -545,87 +545,88 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
               isDisabled: hasOutOfStockItems || !summary!.canDeliver,
             )
           : null,
-      body: Stack(
-        children: [
-          RefreshIndicator(
-            onRefresh: _loadSummary,
-            child: ListView(
-              controller: _scrollController,
-              // The Scaffold reserves the footer height; this inset keeps
-              // the final content clear of its top edge without double-counting it.
-              padding: EdgeInsets.fromLTRB(10, 6, 10,
-                  showFooter ? 24 : 16 + MediaQuery.paddingOf(context).bottom),
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                _SelectedAddressSummary(
-                  address: _address,
-                  onChange: _changeAddress,
+      body: SafeArea(
+          top: false,
+          child: Stack(
+            children: [
+              RefreshIndicator(
+                onRefresh: _loadSummary,
+                child: ListView(
+                  controller: _scrollController,
+                  // The Scaffold reserves the footer height; this inset keeps
+                  // the final content clear of its top edge without double-counting it.
+                  padding: EdgeInsets.fromLTRB(10, 6, 10, showFooter ? 24 : 16),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    _SelectedAddressSummary(
+                      address: _address,
+                      onChange: _changeAddress,
+                    ),
+                    if (_isLoading)
+                      const CartSummaryLoading()
+                    else if (_errorMessage != null)
+                      _MessageCard(
+                        message: _errorMessage!,
+                        actionLabel: 'Retry',
+                        onAction: _loadSummary,
+                      )
+                    else if (cartItems.isEmpty)
+                      SizedBox(
+                        height: MediaQuery.sizeOf(context).height * 0.55,
+                        child: Center(
+                          child: _EmptyCartState(
+                            logoUrl: _emptyStateLogoUrl,
+                          ),
+                        ),
+                      )
+                    else ...[
+                      if (!summary!.canDeliver)
+                        DeliveryAreaNotice(
+                          summary: priceSummary,
+                          onChangeAddress: _changeAddress,
+                        ),
+                      _CartItemsList(
+                        summary: summary,
+                        totalUnitCount: sharedCartItemCount,
+                        onIncrement: (item) =>
+                            _updateQuantity(item, item.quantity + 1),
+                        onDecrement: (item) =>
+                            _updateQuantity(item, item.quantity - 1),
+                        onRemove: (item) => _updateQuantity(item, 0),
+                        onMoveToWishlist: _moveToWishlist,
+                        itemsMovingToWishlist: _itemsMovingToWishlist,
+                      ),
+                      if (summary.message != null &&
+                          summary.message!.trim().isNotEmpty &&
+                          !summary.hasCharges)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: _MessageCard(
+                            message: summary.message!,
+                            actionLabel: 'Add address',
+                            onAction: _changeAddress,
+                          ),
+                        ),
+                      if (priceSummary != null)
+                        CartPriceDetailWidget(
+                          summary: priceSummary,
+                          items: cartItems,
+                        ),
+                      if (hasOutOfStockItems)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 8),
+                          child: _MessageCard(
+                            message: 'Some items are out of stock',
+                          ),
+                        ),
+                      const CancellationPolicyCard(),
+                    ],
+                  ],
                 ),
-                if (_isLoading)
-                  const CartSummaryLoading()
-                else if (_errorMessage != null)
-                  _MessageCard(
-                    message: _errorMessage!,
-                    actionLabel: 'Retry',
-                    onAction: _loadSummary,
-                  )
-                else if (cartItems.isEmpty)
-                  SizedBox(
-                    height: MediaQuery.sizeOf(context).height * 0.55,
-                    child: Center(
-                      child: _EmptyCartState(
-                        logoUrl: _emptyStateLogoUrl,
-                      ),
-                    ),
-                  )
-                else ...[
-                  if (!summary!.canDeliver)
-                    DeliveryAreaNotice(
-                      summary: priceSummary,
-                      onChangeAddress: _changeAddress,
-                    ),
-                  _CartItemsList(
-                    summary: summary,
-                    totalUnitCount: sharedCartItemCount,
-                    onIncrement: (item) =>
-                        _updateQuantity(item, item.quantity + 1),
-                    onDecrement: (item) =>
-                        _updateQuantity(item, item.quantity - 1),
-                    onRemove: (item) => _updateQuantity(item, 0),
-                    onMoveToWishlist: _moveToWishlist,
-                    itemsMovingToWishlist: _itemsMovingToWishlist,
-                  ),
-                  if (summary.message != null &&
-                      summary.message!.trim().isNotEmpty &&
-                      !summary.hasCharges)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: _MessageCard(
-                        message: summary.message!,
-                        actionLabel: 'Add address',
-                        onAction: _changeAddress,
-                      ),
-                    ),
-                  if (priceSummary != null)
-                    CartPriceDetailWidget(
-                      summary: priceSummary,
-                      items: cartItems,
-                    ),
-                  if (hasOutOfStockItems)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: _MessageCard(
-                        message: 'Some items are out of stock',
-                      ),
-                    ),
-                  const CancellationPolicyCard(),
-                ],
-              ],
-            ),
-          ),
-          ScrollToTopButton(controller: _scrollController),
-        ],
-      ),
+              ),
+              ScrollToTopButton(controller: _scrollController),
+            ],
+          )),
     );
   }
 }
@@ -731,7 +732,7 @@ class _CartReviewFooter extends StatelessWidget {
               onPressed: isDisabled ? null : onContinue,
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(0, 44),
-                backgroundColor: AppColors.primaryGreenColor,
+                backgroundColor: const Color(0xFF15803D),
                 foregroundColor: Colors.white,
                 disabledBackgroundColor: Colors.grey.shade300,
                 disabledForegroundColor: Colors.grey.shade600,

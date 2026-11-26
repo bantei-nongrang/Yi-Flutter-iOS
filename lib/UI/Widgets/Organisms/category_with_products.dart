@@ -99,7 +99,7 @@ class _CatgorywithProductsState extends State<CatgorywithProducts> {
                     if (totalProducts > widget.maxProducts &&
                         widget.onViewAll != null)
                       Material(
-                        color: Colors.black,
+                        color: const Color(0xFF15803D),
                         borderRadius: BorderRadius.circular(16),
                         child: InkWell(
                           onTap: widget.onViewAll,

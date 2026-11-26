@@ -99,7 +99,7 @@ class SubCategoryList extends StatelessWidget {
           physics: const BouncingScrollPhysics(),
           itemBuilder: (BuildContext context, int index) {
             if (index == subCategories.length) {
-              return const SizedBox(height: 50);
+              return const SizedBox(height: 72);
             }
 
             final subCategory = subCategories[index];

@@ -888,85 +888,87 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           );
         },
       ),
-      body: Stack(
-        children: [
-          FutureBuilder<ProductDetailModel>(
-            future: _productDetailFuture,
-            builder: (context, snapshot) {
-              final detail = snapshot.data ?? _productDetail;
-              final isLoading =
-                  snapshot.connectionState == ConnectionState.waiting;
+      body: SafeArea(
+          top: false,
+          child: Stack(
+            children: [
+              FutureBuilder<ProductDetailModel>(
+                future: _productDetailFuture,
+                builder: (context, snapshot) {
+                  final detail = snapshot.data ?? _productDetail;
+                  final isLoading =
+                      snapshot.connectionState == ConnectionState.waiting;
 
-              if (isLoading && detail == null) {
-                return const ProductDetailLoading();
-              }
+                  if (isLoading && detail == null) {
+                    return const ProductDetailLoading();
+                  }
 
-              if (snapshot.hasError && detail == null) {
-                return Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('Failed to load product'),
-                      TextButton(
-                        onPressed: () {
-                          setState(() {
-                            _productDetailFuture = _fetchProductDetail();
-                          });
-                        },
-                        child: const Text('Retry'),
+                  if (snapshot.hasError && detail == null) {
+                    return Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('Failed to load product'),
+                          TextButton(
+                            onPressed: () {
+                              setState(() {
+                                _productDetailFuture = _fetchProductDetail();
+                              });
+                            },
+                            child: const Text('Retry'),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                );
-              }
+                    );
+                  }
 
-              return _ProductDetailBody(
-                scrollController: _scrollController,
-                detail: detail,
-                fallbackName: arguments.productName,
-                fallbackPrice: arguments.price,
-                fallbackImageUrl: arguments.imageUrl,
-                fallbackStock: arguments.stock,
-                selectedVariantKey: _selectedVariantKey,
-                onVariantSelected: (variant) {
-                  setState(() {
-                    _selectedVariantKey = variant.key;
-                  });
+                  return _ProductDetailBody(
+                    scrollController: _scrollController,
+                    detail: detail,
+                    fallbackName: arguments.productName,
+                    fallbackPrice: arguments.price,
+                    fallbackImageUrl: arguments.imageUrl,
+                    fallbackStock: arguments.stock,
+                    selectedVariantKey: _selectedVariantKey,
+                    onVariantSelected: (variant) {
+                      setState(() {
+                        _selectedVariantKey = variant.key;
+                      });
+                    },
+                    fashionVariants: detail?.fashionVariants ?? const [],
+                    fashionOptions: detail?.fashionOptions ?? const [],
+                    otherVariants: detail?.otherVariants ?? const [],
+                    similarProducts: detail?.similarProducts ?? const [],
+                    showSize: arguments.showSize &&
+                        (detail?.variants.isEmpty ?? true),
+                    availableSizes: _availableSizes,
+                    selectedSize: _selectedFallbackSize,
+                    onSizeSelected: (size) {
+                      setState(() {
+                        _selectedFallbackSize = size;
+                      });
+                    },
+                    isLoading: isLoading,
+                    isAddingToWishlist: _isAddingToWishlist,
+                    isWishlisted: _isWishlisted,
+                    onToggleWishlist: _toggleWishlist,
+                    onShareProduct: _shareProduct,
+                    isMyReview: _isMyReview,
+                    onEditReview: _editReview,
+                    onDeleteReview: _deleteReview,
+                    reviews: _reviews,
+                    averageRating: _averageRating,
+                    ratingCount: _ratingCount,
+                    pendingReviewIds: _pendingReviewIds,
+                  );
                 },
-                fashionVariants: detail?.fashionVariants ?? const [],
-                fashionOptions: detail?.fashionOptions ?? const [],
-                otherVariants: detail?.otherVariants ?? const [],
-                similarProducts: detail?.similarProducts ?? const [],
-                showSize:
-                    arguments.showSize && (detail?.variants.isEmpty ?? true),
-                availableSizes: _availableSizes,
-                selectedSize: _selectedFallbackSize,
-                onSizeSelected: (size) {
-                  setState(() {
-                    _selectedFallbackSize = size;
-                  });
-                },
-                isLoading: isLoading,
-                isAddingToWishlist: _isAddingToWishlist,
-                isWishlisted: _isWishlisted,
-                onToggleWishlist: _toggleWishlist,
-                onShareProduct: _shareProduct,
-                isMyReview: _isMyReview,
-                onEditReview: _editReview,
-                onDeleteReview: _deleteReview,
-                reviews: _reviews,
-                averageRating: _averageRating,
-                ratingCount: _ratingCount,
-                pendingReviewIds: _pendingReviewIds,
-              );
-            },
-          ),
-          ScrollToTopButton(
-            controller: _scrollController,
-            bottomOffset: 12,
-          ),
-        ],
-      ),
+              ),
+              ScrollToTopButton(
+                controller: _scrollController,
+                bottomOffset: 12,
+              ),
+            ],
+          )),
     );
   }
 }

@@ -85,84 +85,87 @@ class _OrdersScreenState extends State<OrdersScreen> {
         automaticallyImplyLeading: true,
         title: const Text('Orders'),
       ),
-      body: FutureBuilder<OrderListResponseModel>(
-        future: _ordersFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const AppListLoading();
-          }
+      body: SafeArea(
+          top: false,
+          child: FutureBuilder<OrderListResponseModel>(
+            future: _ordersFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const AppListLoading();
+              }
 
-          if (snapshot.hasError) {
-            final message = snapshot.error is DioException
-                ? 'Failed to load orders'
-                : snapshot.error.toString();
+              if (snapshot.hasError) {
+                final message = snapshot.error is DioException
+                    ? 'Failed to load orders'
+                    : snapshot.error.toString();
 
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      message,
-                      textAlign: TextAlign.center,
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          message,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: _retry,
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.primaryColor,
+                          ),
+                          child: const Text('Retry'),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: _retry,
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.primaryColor,
-                      ),
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          final ordersResponse = snapshot.data;
-          final orders = ordersResponse?.orders ?? [];
-          final targetOrderId = _resolvedTargetOrderId;
-          if (!_didAutoOpenTargetOrder &&
-              targetOrderId != null &&
-              orders.any((order) => order.orderId == targetOrderId)) {
-            _didAutoOpenTargetOrder = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted) return;
-              _openOrderDetail(targetOrderId);
-            });
-          }
-
-          if (orders.isEmpty) {
-            return RefreshIndicator(
-              onRefresh: () async {
-                _retry();
-                await _ordersFuture;
-              },
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                ),
-                children: [
-                  SizedBox(
-                    height: MediaQuery.sizeOf(context).height * 0.68,
-                    child: const _EmptyOrdersState(),
                   ),
-                ],
-              ),
-            );
-          }
+                );
+              }
 
-          return RefreshIndicator(
-            onRefresh: () async {
-              _retry();
-              await _ordersFuture;
+              final ordersResponse = snapshot.data;
+              final orders = ordersResponse?.orders ?? [];
+              final targetOrderId = _resolvedTargetOrderId;
+              if (!_didAutoOpenTargetOrder &&
+                  targetOrderId != null &&
+                  orders.any((order) => order.orderId == targetOrderId)) {
+                _didAutoOpenTargetOrder = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  _openOrderDetail(targetOrderId);
+                });
+              }
+
+              if (orders.isEmpty) {
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    _retry();
+                    await _ordersFuture;
+                  },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
+                    children: [
+                      SizedBox(
+                        height: MediaQuery.sizeOf(context).height * 0.68,
+                        child: const _EmptyOrdersState(),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              return RefreshIndicator(
+                onRefresh: () async {
+                  _retry();
+                  await _ordersFuture;
+                },
+                child:
+                    OrderHistoryList(orders: orders, onOpen: _openOrderDetail),
+              );
             },
-            child: OrderHistoryList(orders: orders, onOpen: _openOrderDetail),
-          );
-        },
-      ),
+          )),
     );
   }
 }

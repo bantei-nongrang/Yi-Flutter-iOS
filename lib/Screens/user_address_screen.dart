@@ -585,38 +585,40 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
       appBar: AppBar(
         title: const Text('My Addresses'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AddNewAddressCard(
-              onTap: () {
-                if (_isSavingAddress || _isDetectingLocation) return;
-                setState(() {
-                  if (_isAddressFormVisible && _editingAddress == null) {
-                    _isAddressFormVisible = false;
-                  } else {
-                    _editingAddress = null;
-                    _clearAddressForm();
-                    _isAddressFormVisible = true;
-                  }
-                });
-              },
-            ),
-            if (_isAddressFormVisible) _buildAddressForm(),
-            if (_isLoadingAddresses)
-              const AddressLoadingList()
-            else
-              for (final address in _addresses)
-                AddressCard(
-                  address: address.summary,
-                  onEdit: () => _editAddress(address),
-                  onDelete: () => _deleteAddress(address),
+      body: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AddNewAddressCard(
+                  onTap: () {
+                    if (_isSavingAddress || _isDetectingLocation) return;
+                    setState(() {
+                      if (_isAddressFormVisible && _editingAddress == null) {
+                        _isAddressFormVisible = false;
+                      } else {
+                        _editingAddress = null;
+                        _clearAddressForm();
+                        _isAddressFormVisible = true;
+                      }
+                    });
+                  },
                 ),
-          ],
-        ),
-      ),
+                if (_isAddressFormVisible) _buildAddressForm(),
+                if (_isLoadingAddresses)
+                  const AddressLoadingList()
+                else
+                  for (final address in _addresses)
+                    AddressCard(
+                      address: address.summary,
+                      onEdit: () => _editAddress(address),
+                      onDelete: () => _deleteAddress(address),
+                    ),
+              ],
+            ),
+          )),
     );
   }
 

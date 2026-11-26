@@ -22,16 +22,18 @@ class _AllCategoriesScreenState extends State<AllCategoriesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Categories')),
-      body: Stack(
-        children: [
-          CustomScrollView(
-            controller: _scrollController,
-            physics: const BouncingScrollPhysics(),
-            slivers: const [HomeScreenCateogoryWidget()],
-          ),
-          ScrollToTopButton(controller: _scrollController),
-        ],
-      ),
+      body: SafeArea(
+          top: false,
+          child: Stack(
+            children: [
+              CustomScrollView(
+                controller: _scrollController,
+                physics: const BouncingScrollPhysics(),
+                slivers: const [HomeScreenCateogoryWidget()],
+              ),
+              ScrollToTopButton(controller: _scrollController),
+            ],
+          )),
     );
   }
 }

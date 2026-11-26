@@ -371,128 +371,139 @@ class _ProfileScreenState extends State<ProfileScreen> {
         leadingWidth: 25,
         title: const Text('Profile'),
       ),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'My Account',
-              style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 14),
-            _ModernProfileHeader(
-              isLoading: _isLoadingProfile,
-              name: _userName,
-              phone: _userPhone,
-              onEdit: _isLoadingProfile || _isUpdatingProfile
-                  ? null
-                  : _showEditProfileDialog,
-            ),
-            const SizedBox(height: 24),
-            _ProfileSection(
-              title: 'YOUR INFORMATION',
+      body: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _ProfileMenuRow(
-                  icon: Icons.person_outline_rounded,
-                  title: _isUpdatingProfile ? 'Saving Profile...' : 'Edit Profile',
-                  subtitle: 'Update your name and email',
-                  onTap: _isLoadingProfile || _isUpdatingProfile
+                const Text(
+                  'My Account',
+                  style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 14),
+                _ModernProfileHeader(
+                  isLoading: _isLoadingProfile,
+                  name: _userName,
+                  phone: _userPhone,
+                  onEdit: _isLoadingProfile || _isUpdatingProfile
                       ? null
                       : _showEditProfileDialog,
                 ),
-                _ProfileMenuRow(
-                  icon: Icons.inventory_2_outlined,
-                  title: 'My Orders',
-                  subtitle: 'View and manage your orders',
-                  onTap: () => Navigator.of(context).pushNamed('/orders'),
+                const SizedBox(height: 24),
+                _ProfileSection(
+                  title: 'YOUR INFORMATION',
+                  children: [
+                    _ProfileMenuRow(
+                      icon: Icons.person_outline_rounded,
+                      title: _isUpdatingProfile
+                          ? 'Saving Profile...'
+                          : 'Edit Profile',
+                      subtitle: 'Update your name and email',
+                      onTap: _isLoadingProfile || _isUpdatingProfile
+                          ? null
+                          : _showEditProfileDialog,
+                    ),
+                    _ProfileMenuRow(
+                      icon: Icons.inventory_2_outlined,
+                      title: 'My Orders',
+                      subtitle: 'View and manage your orders',
+                      onTap: () => Navigator.of(context).pushNamed('/orders'),
+                    ),
+                    _ProfileMenuRow(
+                      icon: Icons.location_on_outlined,
+                      title: 'Address Book',
+                      subtitle: 'Manage saved delivery addresses',
+                      showDivider: false,
+                      onTap: () =>
+                          Navigator.of(context).pushNamed('/user/address'),
+                    ),
+                  ],
                 ),
-                _ProfileMenuRow(
-                  icon: Icons.location_on_outlined,
-                  title: 'Address Book',
-                  subtitle: 'Manage saved delivery addresses',
-                  showDivider: false,
-                  onTap: () => Navigator.of(context).pushNamed('/user/address'),
+                const SizedBox(height: 22),
+                _ProfileSection(
+                  title: 'OTHERS',
+                  children: [
+                    _ProfileMenuRow(
+                      icon: Icons.lightbulb_outline_rounded,
+                      title: 'Suggestion Box',
+                      subtitle: 'Share an idea with us',
+                      onTap: () =>
+                          Navigator.of(context).pushNamed('/suggestion-box'),
+                    ),
+                    _ProfileMenuRow(
+                      icon: Icons.ios_share_outlined,
+                      title: 'Share the app',
+                      subtitle: 'Invite friends to Shop Yi',
+                      onTap: () =>
+                          Share.share('YÃ app', subject: 'YÃ Grocery App'),
+                    ),
+                    _ProfileMenuRow(
+                      icon: Icons.info_outline_rounded,
+                      title: 'About Us',
+                      subtitle: 'Learn more about Shop Yi',
+                      onTap: () =>
+                          Navigator.of(context).pushNamed('/app/about'),
+                    ),
+                    _ProfileMenuRow(
+                      icon: Icons.description_outlined,
+                      title: 'Terms and Conditions',
+                      subtitle: 'Read our terms of service',
+                      onTap: () =>
+                          Navigator.of(context).pushNamed('/app/terms'),
+                    ),
+                    _ProfileMenuRow(
+                      icon: Icons.quiz_outlined,
+                      title: 'FAQ',
+                      subtitle: 'Answers to common questions',
+                      onTap: () => Navigator.of(context).pushNamed('/app/faq'),
+                    ),
+                    _ProfileMenuRow(
+                      icon: Icons.privacy_tip_outlined,
+                      title: 'Privacy Policy',
+                      subtitle: 'How we use and protect your data',
+                      onTap: () => Navigator.of(context)
+                          .pushNamed('/app/privacy-policy'),
+                    ),
+                    _ProfileMenuRow(
+                      icon: Icons.assignment_return_outlined,
+                      title: 'Return Policy',
+                      subtitle: 'View our return policy',
+                      onTap: () =>
+                          Navigator.of(context).pushNamed('/app/return-policy'),
+                    ),
+                    _ProfileMenuRow(
+                      icon: Icons.support_agent_outlined,
+                      title: 'Help & Support',
+                      subtitle: 'Get help with your account',
+                      onTap: () =>
+                          Navigator.of(context).pushNamed('/app/help-support'),
+                    ),
+                    _ProfileMenuRow(
+                      icon: Icons.logout_rounded,
+                      title: 'Log out',
+                      subtitle: 'Sign out of your account',
+                      showDivider: false,
+                      onTap: () => showCupertinoDialog(
+                        context: context,
+                        builder: (_) => const CupertinoLogoutDialog(),
+                      ),
+                    ),
+                    _ProfileMenuRow(
+                      icon: Icons.delete_outline_rounded,
+                      title: 'Delete Account',
+                      subtitle: 'Permanently delete your account',
+                      foregroundColor: Colors.red,
+                      showDivider: false,
+                      onTap: _showDeleteAccountSheet,
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 22),
-            _ProfileSection(
-              title: 'OTHERS',
-              children: [
-                _ProfileMenuRow(
-                  icon: Icons.lightbulb_outline_rounded,
-                  title: 'Suggestion Box',
-                  subtitle: 'Share an idea with us',
-                  onTap: () => Navigator.of(context).pushNamed('/suggestion-box'),
-                ),
-                _ProfileMenuRow(
-                  icon: Icons.ios_share_outlined,
-                  title: 'Share the app',
-                  subtitle: 'Invite friends to Shop Yi',
-                  onTap: () => Share.share('YÃ app', subject: 'YÃ Grocery App'),
-                ),
-                _ProfileMenuRow(
-                  icon: Icons.info_outline_rounded,
-                  title: 'About Us',
-                  subtitle: 'Learn more about Shop Yi',
-                  onTap: () => Navigator.of(context).pushNamed('/app/about'),
-                ),
-                _ProfileMenuRow(
-                  icon: Icons.description_outlined,
-                  title: 'Terms and Conditions',
-                  subtitle: 'Read our terms of service',
-                  onTap: () => Navigator.of(context).pushNamed('/app/terms'),
-                ),
-                _ProfileMenuRow(
-                  icon: Icons.quiz_outlined,
-                  title: 'FAQ',
-                  subtitle: 'Answers to common questions',
-                  onTap: () => Navigator.of(context).pushNamed('/app/faq'),
-                ),
-                _ProfileMenuRow(
-                  icon: Icons.privacy_tip_outlined,
-                  title: 'Privacy Policy',
-                  subtitle: 'How we use and protect your data',
-                  onTap: () =>
-                      Navigator.of(context).pushNamed('/app/privacy-policy'),
-                ),
-                _ProfileMenuRow(
-                  icon: Icons.assignment_return_outlined,
-                  title: 'Return Policy',
-                  subtitle: 'View our return policy',
-                  onTap: () => Navigator.of(context).pushNamed('/app/return-policy'),
-                ),
-                _ProfileMenuRow(
-                  icon: Icons.support_agent_outlined,
-                  title: 'Help & Support',
-                  subtitle: 'Get help with your account',
-                  onTap: () => Navigator.of(context).pushNamed('/app/help-support'),
-                ),
-                _ProfileMenuRow(
-                  icon: Icons.logout_rounded,
-                  title: 'Log out',
-                  subtitle: 'Sign out of your account',
-                  showDivider: false,
-                  onTap: () => showCupertinoDialog(
-                    context: context,
-                    builder: (_) => const CupertinoLogoutDialog(),
-                  ),
-                ),
-                _ProfileMenuRow(
-                  icon: Icons.delete_outline_rounded,
-                  title: 'Delete Account',
-                  subtitle: 'Permanently delete your account',
-                  foregroundColor: Colors.red,
-                  showDivider: false,
-                  onTap: _showDeleteAccountSheet,
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+          )),
     );
   }
 }

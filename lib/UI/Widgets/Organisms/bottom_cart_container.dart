@@ -23,46 +23,50 @@ class BottomStickyContainer extends StatelessWidget {
 
         return Align(
           alignment: Alignment.bottomCenter,
-          child: SizedBox(
-            width: double.maxFinite,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 5),
-              decoration: BoxDecoration(
-                color: AppColors.greyWhiteColor,
-                borderRadius: BorderRadius.circular(10.0),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '$totalItems ${totalItems == 1 ? 'ITEM' : 'ITEMS'}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+          child: SafeArea(
+              top: false,
+              maintainBottomViewPadding: true,
+              child: SizedBox(
+                width: double.maxFinite,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10.0, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.greyWhiteColor,
+                    borderRadius: BorderRadius.circular(10.0),
                   ),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.of(context).pushNamed('/cart');
-                    },
-                    style: TextButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10.0)),
-                      backgroundColor: AppColors.primaryGreenColor,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 40.0,
-                        vertical: 5,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '$totalItems ${totalItems == 1 ? 'ITEM' : 'ITEMS'}',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                    ),
-                    child: const Text(
-                      'View cart',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                      ),
-                    ),
-                  )
-                ],
-              ),
-            ),
-          ),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.of(context).pushNamed('/cart');
+                        },
+                        style: TextButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10.0)),
+                          backgroundColor: AppColors.primaryGreenColor,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 40.0,
+                            vertical: 5,
+                          ),
+                        ),
+                        child: const Text(
+                          'View cart',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                          ),
+                        ),
+                      )
+                    ],
+                  ),
+                ),
+              )),
         );
       },
     );
