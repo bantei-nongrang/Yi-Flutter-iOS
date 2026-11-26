@@ -1,7 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:yi_app/Services/auth_api_service.dart';
 import 'package:yi_app/Services/auth_request_context_service.dart';
@@ -87,8 +87,10 @@ class _NameEntryScreenState extends State<NameEntryScreen> {
         sanctumToken: sanctumToken,
         userData: _authApiService.extractUserData(response.data),
       );
-      await FirebaseMessaging.instance.subscribeToTopic("customers");
-      debugPrint("***** MANUALLY SUBSCRIBED TO CUSTOMERS *****");
+      if (authRequestContext.fcmToken != null &&
+          authRequestContext.fcmToken!.isNotEmpty) {
+        await FirebaseMessaging.instance.subscribeToTopic('customers');
+      }
 
       if (!mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil(

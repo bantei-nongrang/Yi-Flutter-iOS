@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:yi_app/Models/home_screen_section_model.dart';
 import 'package:yi_app/Models/products_route_arguments.dart';
 import 'package:yi_app/Services/home_screen_section_api_service.dart';
@@ -125,7 +125,7 @@ class _HomeScreenSectionState extends State<_HomeScreenSection> {
             ),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final totalSpacing = _itemSpacing * (_itemsPerRow - 1);
+                const totalSpacing = _itemSpacing * (_itemsPerRow - 1);
                 final itemWidth =
                     (constraints.maxWidth - totalSpacing) / _itemsPerRow;
 

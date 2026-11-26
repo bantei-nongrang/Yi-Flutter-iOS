@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:yi_app/Models/category_model.dart';
 import 'package:yi_app/Services/category_api_service.dart';
 import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
@@ -135,7 +135,7 @@ class _HomeScreenCateogoryWidgetState extends State<HomeScreenCateogoryWidget> {
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.14),
+                                  color: Colors.black.withValues(alpha: 0.14),
                                   blurRadius: 10,
                                   offset: const Offset(0, 4),
                                 ),

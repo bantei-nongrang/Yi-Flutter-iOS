@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:yi_app/Models/front_page_product_model.dart';
 import 'package:yi_app/Services/front_page_product_api_service.dart';
 import 'package:yi_app/product_image_constants.dart';
@@ -116,7 +116,7 @@ class _CatgorywithProductsState extends State<CatgorywithProducts> {
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.14),
+                                  color: Colors.black.withValues(alpha: 0.14),
                                   blurRadius: 10,
                                   offset: const Offset(0, 4),
                                 ),

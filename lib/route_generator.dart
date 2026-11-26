@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:yi_app/Models/cart_checkout_arguments.dart';
 import 'package:yi_app/Models/cart_screen_arguments.dart';
 import 'package:yi_app/Models/product_detail_arguments.dart';
@@ -327,7 +327,6 @@ class ScalePageRoute extends PageRouteBuilder {
                   child: child,
                 );
               case AnimationDirection.none:
-              default:
                 return child;
             }
           },

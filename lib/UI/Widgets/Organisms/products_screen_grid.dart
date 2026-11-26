@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:yi_app/Models/brand_filter_model.dart';
 import 'package:yi_app/Models/sub_category_model.dart';
 import 'package:yi_app/Models/product_list_item_model.dart';
@@ -536,7 +536,7 @@ class _FilterChipButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 160),
-      constraints: BoxConstraints(
+      constraints: const BoxConstraints(
         minHeight: 34,
         // maxWidth: maxWidth,
       ),

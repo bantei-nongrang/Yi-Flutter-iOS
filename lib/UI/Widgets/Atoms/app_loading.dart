@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:yi_app/product_image_constants.dart';
 
 class AppLoading extends StatefulWidget {
@@ -312,8 +312,8 @@ class CartSummaryLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: const [
+    return const Column(
+      children: [
         AppListLoading(itemCount: 3, padding: EdgeInsets.zero),
         SizedBox(height: 10),
         _PriceBlockLoading(),
@@ -402,9 +402,9 @@ class _ProductLoadingCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Column(
+      child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: const [
+        children: [
           Expanded(
             child: SizedBox(
               width: double.infinity,

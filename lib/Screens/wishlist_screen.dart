@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:yi_app/Models/product_detail_arguments.dart';
 import 'package:yi_app/Models/wishlist_item_model.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
@@ -293,7 +293,7 @@ class _EmptyWishlistState extends StatelessWidget {
               height: 96,
               width: 96,
               decoration: BoxDecoration(
-                color: AppColors.redAccentColor.withOpacity(0.1),
+                color: AppColors.redAccentColor.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: const Icon(

@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/notification_service.dart';
 
@@ -11,7 +10,7 @@ class AuthRequestContext {
   });
 
   final String deviceId;
-  final String fcmToken;
+  final String? fcmToken;
   final String deviceType;
 }
 
@@ -20,7 +19,8 @@ class AuthRequestContextService {
     AuthTokenStorage? authTokenStorage,
     NotificationService? notificationService,
   })  : _authTokenStorage = authTokenStorage ?? AuthTokenStorage(),
-        _notificationService = notificationService ?? NotificationService.instance;
+        _notificationService =
+            notificationService ?? NotificationService.instance;
 
   final AuthTokenStorage _authTokenStorage;
   final NotificationService _notificationService;
@@ -32,13 +32,10 @@ class AuthRequestContextService {
 
     debugPrint('Auth request context deviceId: $deviceId');
     debugPrint('Auth request context deviceType: $deviceType');
-    debugPrint('Auth request context FCM token: $fcmToken');
-
-    if (fcmToken == null || fcmToken.isEmpty) {
-      throw StateError(
-        'Unable to read FCM token. Please allow notifications and try again.',
-      );
-    }
+    debugPrint(
+      'Auth request context has FCM token: '
+      '${fcmToken != null && fcmToken.isNotEmpty}',
+    );
 
     return AuthRequestContext(
       deviceId: deviceId,

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:yi_app/Services/address_lookup_service.dart';
 
 class AddressAutocompleteField extends StatefulWidget {
@@ -72,7 +72,9 @@ class _AddressAutocompleteFieldState extends State<AddressAutocompleteField> {
       } catch (error) {
         if (!mounted ||
             generation != _generation ||
-            (error is DioException && CancelToken.isCancel(error))) return;
+            (error is DioException && CancelToken.isCancel(error))) {
+          return;
+        }
         setState(() => _error = AddressLookupService.messageFor(error));
       } finally {
         if (mounted && generation == _generation) {

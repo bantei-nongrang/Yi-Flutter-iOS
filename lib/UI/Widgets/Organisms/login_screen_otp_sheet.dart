@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:yi_app/Services/auth_api_service.dart';
@@ -72,7 +72,7 @@ class _LoginwithMobileWidgetState extends State<LoginwithMobileWidget> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'OTP request is taking too long. Check Firebase SHA keys and try again.',
+            'Phone verification is taking too long. Check Firebase phone-auth setup and try again.',
           ),
         ),
       );
@@ -239,8 +239,10 @@ class _LoginwithMobileWidgetState extends State<LoginwithMobileWidget> {
           sanctumToken: sanctumToken,
           userData: _authApiService.extractUserData(response.data),
         );
-        await FirebaseMessaging.instance.subscribeToTopic("customers");
-        debugPrint("***** MANUALLY SUBSCRIBED TO CUSTOMERS *****");
+        if (authRequestContext.fcmToken != null &&
+            authRequestContext.fcmToken!.isNotEmpty) {
+          await FirebaseMessaging.instance.subscribeToTopic('customers');
+        }
 
         if (!context.mounted) return;
         Navigator.of(context).pushNamedAndRemoveUntil(
