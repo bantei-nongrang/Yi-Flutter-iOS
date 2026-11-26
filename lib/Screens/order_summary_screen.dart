@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:yi_app/Models/cart_summary_model.dart';
 import 'package:yi_app/Models/order_detail_model.dart';
@@ -517,7 +517,7 @@ class _OrderHeader extends StatelessWidget {
         border: Border.all(color: const Color(0xffE5E7EB)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -612,7 +612,7 @@ class _InvoiceDownloadCard extends StatelessWidget {
               backgroundColor: AppColors.primaryGreenColor,
               foregroundColor: Colors.white,
               disabledBackgroundColor:
-                  AppColors.primaryGreenColor.withOpacity(0.55),
+                  AppColors.primaryGreenColor.withValues(alpha: 0.55),
               disabledForegroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(
                 horizontal: 12,
@@ -644,11 +644,11 @@ class _TrackOrderButton extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: AppColors.primaryGreenColor.withOpacity(0.16),
+          color: AppColors.primaryGreenColor.withValues(alpha: 0.16),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.035),
+            color: Colors.black.withValues(alpha: 0.035),
             blurRadius: 16,
             offset: const Offset(0, 8),
           ),
@@ -707,7 +707,7 @@ class _ProductDetailsCard extends StatelessWidget {
             border: Border.all(color: const Color(0xffE5E7EB)),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
+                color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 18,
                 offset: const Offset(0, 8),
               ),
@@ -984,10 +984,10 @@ class _PriceMetaText extends StatelessWidget {
             height: 18,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppColors.primaryGreenColor.withOpacity(0.1),
+              color: AppColors.primaryGreenColor.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: Icon(
+            child: const Icon(
               Icons.currency_rupee_rounded,
               size: 11,
               color: AppColors.primaryGreenColor,
@@ -1027,10 +1027,10 @@ class _QtyMetaText extends StatelessWidget {
           height: 18,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: AppColors.primaryColor.withOpacity(0.1),
+            color: AppColors.primaryColor.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
-          child: Icon(
+          child: const Icon(
             Icons.sell_outlined,
             size: 11,
             color: AppColors.primaryColor,
@@ -1095,7 +1095,7 @@ class _OrderItemActionRow extends StatelessWidget {
           onPressed: onTrackPressed,
           foregroundColor: AppColors.primaryGreenColor,
           backgroundColor: const Color(0xffECFDF3),
-          borderColor: AppColors.primaryGreenColor.withOpacity(0.22),
+          borderColor: AppColors.primaryGreenColor.withValues(alpha: 0.22),
         ),
     ];
 
@@ -1185,7 +1185,7 @@ class _CompactOrderButton extends StatelessWidget {
         foregroundColor: foregroundColor,
         disabledForegroundColor: Colors.grey.shade400,
         backgroundColor:
-            onPressed == null ? Colors.grey.withOpacity(0.08) : backgroundColor,
+            onPressed == null ? Colors.grey.withValues(alpha: 0.08) : backgroundColor,
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
         minimumSize: const Size(0, 36),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1293,9 +1293,9 @@ class _StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.11),
+        color: color.withValues(alpha: 0.11),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withOpacity(0.22)),
+        border: Border.all(color: color.withValues(alpha: 0.22)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1363,7 +1363,7 @@ class _ReasonChip extends StatelessWidget {
         ),
       ),
       backgroundColor: const Color(0xffFEF3C7),
-      side: BorderSide(color: const Color(0xffFBBF24).withOpacity(0.35)),
+      side: BorderSide(color: const Color(0xffFBBF24).withValues(alpha: 0.35)),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1854,7 +1854,7 @@ class _NewReviewComposerState extends State<_NewReviewComposer> {
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(
-                  color: AppColors.primaryGreenColor.withOpacity(0.8),
+                  color: AppColors.primaryGreenColor.withValues(alpha: 0.8),
                 ),
               ),
               fillColor: Colors.white,
@@ -1912,10 +1912,10 @@ class _ExistingReviewCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(
+              const Expanded(
                 child: Text(
                   'Your review',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
               PopupMenuButton<String>(

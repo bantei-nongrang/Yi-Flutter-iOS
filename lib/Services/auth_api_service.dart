@@ -25,6 +25,11 @@ class AuthApiService {
     defaultValue: '$apiBaseUrl/auth/logout',
   );
 
+  static const String deviceTokenUrl = String.fromEnvironment(
+    'LARAVEL_DEVICE_TOKEN_URL',
+    defaultValue: '$apiBaseUrl/auth/device-token',
+  );
+
   static const String sendNotificationUrl = String.fromEnvironment(
     'LARAVEL_SEND_NOTIFICATION_URL',
     defaultValue: '$apiBaseUrl/send-notification',
@@ -85,7 +90,7 @@ class AuthApiService {
     required String idToken,
     required String phone,
     required String deviceId,
-    required String fcmToken,
+    required String? fcmToken,
     required String deviceType,
   }) {
     return _dio.post(
@@ -96,7 +101,7 @@ class AuthApiService {
         'firebase_token': idToken,
         'phone': phone,
         'device_id': deviceId,
-        'fcm_token': fcmToken,
+        if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
         'device_type': deviceType,
       },
       options: _firebaseAuthOptions(idToken),
@@ -108,7 +113,7 @@ class AuthApiService {
     required String name,
     required String phone,
     required String deviceId,
-    required String fcmToken,
+    required String? fcmToken,
     required String deviceType,
   }) {
     return _dio.post(
@@ -119,7 +124,7 @@ class AuthApiService {
         'name': name,
         'phone': phone,
         'device_id': deviceId,
-        'fcm_token': fcmToken,
+        if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
         'device_type': deviceType,
       },
       options: _firebaseAuthOptions(idToken),
@@ -155,6 +160,21 @@ class AuthApiService {
   }) {
     return _dio.post(
       logoutUrl,
+      options: _authOptions(sanctumToken),
+    );
+  }
+
+  Future<Response<dynamic>> updateFcmToken({
+    required String sanctumToken,
+    required String deviceId,
+    required String fcmToken,
+  }) {
+    return _dio.put(
+      deviceTokenUrl,
+      data: {
+        'device_id': deviceId,
+        'fcm_token': fcmToken,
+      },
       options: _authOptions(sanctumToken),
     );
   }

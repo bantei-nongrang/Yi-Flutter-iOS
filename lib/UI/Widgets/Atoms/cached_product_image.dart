@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Product image with memory + disk caching and a consistent loading state.
 class CachedProductImage extends StatelessWidget {

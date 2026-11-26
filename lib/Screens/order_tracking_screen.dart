@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:geocoding/geocoding.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
 import 'package:yi_app/Services/order_api_service.dart';
 import 'package:yi_app/UI/Widgets/Atoms/app_loading.dart';
@@ -341,15 +341,15 @@ class _MiniMapCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
               Icon(
                 Icons.map_outlined,
                 size: 18,
                 color: AppColors.primaryColor,
               ),
-              const SizedBox(width: 8),
-              const Text(
+              SizedBox(width: 8),
+              Text(
                 'Live map preview',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
@@ -413,10 +413,10 @@ class _MiniMapCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Wrap(
+          const Wrap(
             spacing: 10,
             runSpacing: 8,
-            children: const [
+            children: [
               _MapLegendChip(
                 icon: Icons.my_location,
                 label: 'Latest position',
@@ -472,20 +472,20 @@ class _LatestLocationCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.primaryGreenColor.withOpacity(0.18)),
+        border: Border.all(color: AppColors.primaryGreenColor.withValues(alpha: 0.18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
               Icon(
                 Icons.my_location,
                 size: 18,
                 color: AppColors.primaryGreenColor,
               ),
-              const SizedBox(width: 8),
-              const Text(
+              SizedBox(width: 8),
+              Text(
                 'Courier reached here',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
@@ -689,12 +689,12 @@ class _MapBackdrop extends StatelessWidget {
         Positioned(
           left: -30,
           top: -20,
-          child: _MapBlob(color: Colors.greenAccent.withOpacity(0.14), size: 150),
+          child: _MapBlob(color: Colors.greenAccent.withValues(alpha: 0.14), size: 150),
         ),
         Positioned(
           right: -20,
           bottom: -30,
-          child: _MapBlob(color: Colors.blueAccent.withOpacity(0.10), size: 180),
+          child: _MapBlob(color: Colors.blueAccent.withValues(alpha: 0.10), size: 180),
         ),
         Positioned.fill(
           child: CustomPaint(
@@ -729,14 +729,14 @@ class _MapRoadPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final roadPaint = Paint()
-      ..color = Colors.white.withOpacity(0.7)
+      ..color = Colors.white.withValues(alpha: 0.7)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 14
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
     final centerPaint = Paint()
-      ..color = Colors.grey.shade300.withOpacity(0.65)
+      ..color = Colors.grey.shade300.withValues(alpha: 0.65)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
@@ -772,12 +772,12 @@ class _CourierPin extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.92),
+        color: Colors.white.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.primaryGreenColor.withOpacity(0.18)),
+        border: Border.all(color: AppColors.primaryGreenColor.withValues(alpha: 0.18)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 16,
             offset: const Offset(0, 10),
           ),
@@ -787,7 +787,7 @@ class _CourierPin extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Row(
+          const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
@@ -795,8 +795,8 @@ class _CourierPin extends StatelessWidget {
                 color: AppColors.primaryGreenColor,
                 size: 20,
               ),
-              const SizedBox(width: 6),
-              const Text(
+              SizedBox(width: 6),
+              Text(
                 'Courier here',
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),

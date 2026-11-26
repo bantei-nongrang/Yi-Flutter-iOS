@@ -5,7 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:yi_app/Services/auth_api_service.dart';
 import 'package:yi_app/Services/auth_token_storage.dart';
@@ -43,6 +43,7 @@ class NotificationService {
   bool _localNotificationsReady = false;
   String? _currentRoleTopic;
   RemoteMessage? _initialMessage;
+  StreamSubscription<String>? _fcmTokenSubscription;
 
   Future<void> initialize({
     GlobalKey<NavigatorState>? navigatorKey,
@@ -59,8 +60,17 @@ class NotificationService {
     await _initializeLocalNotifications();
     await _configureForegroundPresentation();
     _configureMessageListeners();
+    _fcmTokenSubscription ??= _messaging.onTokenRefresh.listen(
+      (token) => unawaited(_syncRefreshedFcmToken(token)),
+      onError: (Object error) {
+        debugPrint('FCM token refresh listener failed: $error');
+      },
+    );
     final fcmToken = await getFcmToken();
-    debugPrint('NotificationService initialized. FCM token: $fcmToken');
+    debugPrint(
+      'NotificationService initialized. Has FCM token: '
+      '${fcmToken != null && fcmToken.isNotEmpty}',
+    );
     _initialMessage = await _messaging.getInitialMessage();
 
     _initialized = true;
@@ -83,6 +93,7 @@ class NotificationService {
     debugPrint('Resolved user profile: $resolvedUser');
     final roleTopic = _extractRoleTopic(resolvedUser);
     debugPrint('Detected role topic: $roleTopic');
+    await _syncFcmToken(token);
     await _syncTopics(roleTopic);
   }
 
@@ -130,8 +141,56 @@ class NotificationService {
     }
   }
 
-  Future<String?> getFcmToken() {
-    return _messaging.getToken();
+  Future<String?> getFcmToken() async {
+    try {
+      return await _messaging.getToken();
+    } on FirebaseException catch (exception) {
+      if (exception.code == 'apns-token-not-set') {
+        debugPrint('FCM token unavailable until APNs registration completes.');
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _syncRefreshedFcmToken(String fcmToken) async {
+    if (fcmToken.isEmpty) return;
+
+    try {
+      final sanctumToken = await _authTokenStorage.readSanctumToken();
+      if (sanctumToken == null || sanctumToken.isEmpty) {
+        debugPrint('FCM token refresh deferred until the user signs in.');
+        return;
+      }
+      await _syncFcmToken(sanctumToken, fcmToken: fcmToken);
+    } catch (exception) {
+      debugPrint('Failed to sync refreshed FCM token: $exception');
+    }
+  }
+
+  Future<void> _syncFcmToken(
+    String sanctumToken, {
+    String? fcmToken,
+  }) async {
+    final token = fcmToken ?? await getFcmToken();
+    if (token == null || token.isEmpty) {
+      debugPrint('Skipping FCM token sync: no FCM token is available.');
+      return;
+    }
+
+    try {
+      await _authApiService.updateFcmToken(
+        sanctumToken: sanctumToken,
+        deviceId: await _authTokenStorage.readOrCreateDeviceId(),
+        fcmToken: token,
+      );
+      debugPrint('FCM token synced with the authenticated account.');
+    } on DioException catch (exception) {
+      debugPrint(
+        'FCM token sync failed: '
+        'type=${exception.type}, status=${exception.response?.statusCode}',
+      );
+    }
   }
 
   Future<void> handleLogout() async {
@@ -343,6 +402,12 @@ class NotificationService {
   }
 
   Future<void> _syncTopics(String? roleTopic) async {
+    final fcmToken = await getFcmToken();
+    if (fcmToken == null || fcmToken.isEmpty) {
+      debugPrint('Skipping FCM topic sync: no FCM token is available.');
+      return;
+    }
+
     final normalizedRoleTopic = _normalizeTopic(roleTopic);
     final effectiveRoleTopic = normalizedRoleTopic ?? _currentRoleTopic;
     if (normalizedRoleTopic == null && _currentRoleTopic != null) {

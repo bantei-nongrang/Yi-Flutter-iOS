@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:yi_app/UI/Widgets/Atoms/cached_product_image.dart';
 import 'package:yi_app/Models/front_page_product_model.dart';
 import 'package:yi_app/Models/product_detail_arguments.dart';

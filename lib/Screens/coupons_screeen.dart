@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:yi_app/UI/Widgets/Atoms/custom_text_field.dart';
 import 'package:yi_app/app_colors.dart';
@@ -77,7 +77,7 @@ class _CouponsSelectionScreenState extends State<CouponsSelectionScreen> {
                                     horizontal: 15, vertical: 2),
                                 decoration: BoxDecoration(
                                     color: AppColors.primaryGreenColor
-                                        .withOpacity(0.1),
+                                        .withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(10.0),
                                     border: Border.all(
                                       width: 1,

@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:provider/provider.dart';
@@ -35,6 +36,10 @@ Future<void> startApplication({
       () async {
         await Firebase.initializeApp(
           options: DefaultFirebaseOptions.currentPlatform,
+        );
+        await FirebaseAppCheck.instance.activate(
+          providerApple: const AppleAppAttestProvider(),
+          providerAndroid: const AndroidPlayIntegrityProvider(),
         );
       };
   final continueStartup = startApp ?? _startApp;

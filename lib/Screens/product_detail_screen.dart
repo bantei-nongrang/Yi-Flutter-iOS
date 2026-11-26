@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:yi_app/Models/product_detail_arguments.dart';
@@ -1573,7 +1573,7 @@ class _ProductDescriptionCardState extends State<_ProductDescriptionCard>
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Text(
                       _isExpanded ? 'View details less' : 'View details more',
-                      style: TextStyle(
+                      style: const TextStyle(
                         color: AppColors.primaryGreenColor,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1845,7 +1845,7 @@ class _VariantOptionChip extends StatelessWidget {
     final foreground =
         selected ? AppColors.primaryGreenColor : Colors.grey.shade800;
     final background =
-        selected ? AppColors.primaryGreenColor.withOpacity(0.12) : Colors.white;
+        selected ? AppColors.primaryGreenColor.withValues(alpha: 0.12) : Colors.white;
 
     return InkWell(
       borderRadius: BorderRadius.circular(10),
@@ -1865,7 +1865,7 @@ class _VariantOptionChip extends StatelessWidget {
           boxShadow: selected
               ? [
                   BoxShadow(
-                    color: AppColors.primaryGreenColor.withOpacity(0.12),
+                    color: AppColors.primaryGreenColor.withValues(alpha: 0.12),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
@@ -2032,7 +2032,7 @@ class _ProductImageGalleryState extends State<_ProductImageGallery> {
               border: Border.all(color: Colors.grey.shade200),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.06),
+                  color: Colors.black.withValues(alpha: 0.06),
                   blurRadius: 18,
                   offset: const Offset(0, 8),
                 ),

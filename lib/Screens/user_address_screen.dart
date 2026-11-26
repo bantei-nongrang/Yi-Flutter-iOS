@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:location/location.dart' as location_package;
 import 'package:yi_app/Models/user_address.dart';
@@ -299,7 +299,9 @@ class _UserAddressScreenState extends State<UserAddressScreen> {
   Future<void> _saveAddress() async {
     if (_isSavingAddress || _isDetectingLocation) return;
     if (AddressLookupService.enabled &&
-        (_checkingDelivery || _eligibility?.deliverable != true)) return;
+        (_checkingDelivery || _eligibility?.deliverable != true)) {
+      return;
+    }
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     setState(() {

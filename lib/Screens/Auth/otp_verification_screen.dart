@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:yi_app/Services/auth_api_service.dart';
 import 'package:yi_app/Services/auth_request_context_service.dart';
@@ -75,28 +75,28 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
           content: Text(exception.message ?? 'Invalid OTP'),
         ),
       );
-      } on DioException catch (exception) {
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              exception.response?.data?['message']?.toString() ??
-                  'Failed to log in. Please try again.',
-            ),
+    } on DioException catch (exception) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            exception.response?.data?['message']?.toString() ??
+                'Failed to log in. Please try again.',
           ),
-        );
-      } on StateError catch (exception) {
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(exception.message),
-          ),
-        );
-      } finally {
-        if (mounted) {
-          setState(() {
-            _isVerifyingOtp = false;
-          });
+        ),
+      );
+    } on StateError catch (exception) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(exception.message),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isVerifyingOtp = false;
+        });
       }
     }
   }
@@ -170,7 +170,8 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                verificationCodeSentMessage(widget.data['phoneNumber'].toString()),
+                verificationCodeSentMessage(
+                    widget.data['phoneNumber'].toString()),
               ),
             ),
           );
@@ -236,8 +237,10 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
           sanctumToken: sanctumToken,
           userData: _authApiService.extractUserData(response.data),
         );
-        await FirebaseMessaging.instance.subscribeToTopic("customers");
-        debugPrint("***** MANUALLY SUBSCRIBED TO CUSTOMERS *****");
+        if (authRequestContext.fcmToken != null &&
+            authRequestContext.fcmToken!.isNotEmpty) {
+          await FirebaseMessaging.instance.subscribeToTopic('customers');
+        }
 
         if (!mounted) return;
         Navigator.of(context).pushNamedAndRemoveUntil(
@@ -304,7 +307,8 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Text(
-                verificationCodeSentMessage(widget.data['phoneNumber'].toString()),
+                verificationCodeSentMessage(
+                    widget.data['phoneNumber'].toString()),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,

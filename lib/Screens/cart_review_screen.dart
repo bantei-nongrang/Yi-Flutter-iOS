@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:yi_app/UI/Widgets/Atoms/delivery_area_notice.dart';
 import 'package:provider/provider.dart';
 import 'package:yi_app/Models/cart_checkout_arguments.dart';
@@ -191,7 +191,7 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
     final safeQuantity = requestedQuantity.clamp(
       0,
       resolvedItem.stock ?? requestedQuantity,
-    ) as int;
+    );
     if (safeQuantity == resolvedItem.quantity) return;
 
     _applyOptimisticQuantity(resolvedItem, safeQuantity);
@@ -326,8 +326,9 @@ class _CartReviewScreenState extends State<CartReviewScreen> {
         },
       );
       if ((_quantityRevisions[item.cartItemId] ?? 0) != revision) return;
-      if (!mounted || (_quantityRevisions[item.cartItemId] ?? 0) != revision)
+      if (!mounted || (_quantityRevisions[item.cartItemId] ?? 0) != revision) {
         return;
+      }
       setState(() {
         final reconciled = _mergeSummaryPreservingItemOrder(fresh);
         _summary = reconciled;
@@ -676,7 +677,7 @@ class _CartReviewFooter extends StatelessWidget {
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.08),
+              color: Colors.black.withValues(alpha: 0.08),
               blurRadius: 8,
               offset: const Offset(0, -2),
             ),
@@ -743,9 +744,9 @@ class _CartReviewFooter extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
-              child: Text(
+              child: const Text(
                 'Continue',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
@@ -988,7 +989,7 @@ class _EmptyCartState extends StatelessWidget {
   }
 
   Widget _fallbackIcon() {
-    return Icon(
+    return const Icon(
       Icons.shopping_bag_outlined,
       size: 84,
       color: AppColors.primaryGreenColor,

@@ -13,9 +13,11 @@ class DefaultFirebaseOptions {
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return android;
+      case TargetPlatform.iOS:
+        return ios;
       default:
         throw UnsupportedError(
-          'Firebase is only configured for Android.',
+          'Firebase is not configured for this platform.',
         );
     }
   }
@@ -26,5 +28,14 @@ class DefaultFirebaseOptions {
     messagingSenderId: '808532067254',
     projectId: 'msyi-2026-1ebc7',
     storageBucket: 'msyi-2026-1ebc7.firebasestorage.app',
+  );
+
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyAkgGcWo6TTZQrTcTE5MdOZJoD-ZSTtdzo',
+    appId: '1:808532067254:ios:8f175c99c2b72b496a3717',
+    messagingSenderId: '808532067254',
+    projectId: 'msyi-2026-1ebc7',
+    storageBucket: 'msyi-2026-1ebc7.firebasestorage.app',
+    iosBundleId: 'com.msyi.ios',
   );
 }
